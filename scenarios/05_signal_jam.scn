@@ -1,0 +1,29 @@
+# Hijackers jam the cellular signal AND GPS. Layer 3 runs inside the car
+# and needs no signal: alerts queue and go out when the signal returns.
+# Without GPS, distance uses half the wheel odometer (it can only under-
+# estimate how far away the car is).
+title Signal and GPS jammed
+timing demo
+end 100
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 35
+9.0  drive 0
+12.0 caption Hijackers switch on a cellphone and GPS jammer.
+12.0 jam on
+12.0 gps off
+14.0 door driver open
+14.5 seat driver off
+17.0 seat driver on
+17.5 door driver closed
+18.0 caption The new driver never touches the start button.
+18.0 drive 50
+26.0 caption No verified driver after 8 seconds. Alert queued: no signal.
+85.0 caption The jammer is switched off. Every queued alert goes out.
+85.0 jam off
+85.0 gps on
+
+expect ever_alert UNVERIFIED_DRIVER
+expect ever_mode SAFE_STOP
+expect end_mode IMMOBILISED

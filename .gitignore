@@ -1,0 +1,16 @@
+build/
+*.o
+*.d
+*.gcda
+*.gcno
+*.gcov
+coverage/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+*.swp
+docs/demo/*.jsonl.tmp
+# QNX SDK sources and licences must never be committed (licence is non-commercial and confidential)
+qnx800/
+*.lic

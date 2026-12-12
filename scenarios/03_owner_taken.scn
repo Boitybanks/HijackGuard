@@ -1,0 +1,39 @@
+# The owner is pushed into the back seat during the hijack. HijackGuard
+# must NEVER stop the car while the owner may be inside: it tracks only.
+# When they let the owner out, it measures distance from THAT spot, then
+# stops the car once the hijackers are far from where the owner was left.
+title Owner taken along, then released
+timing demo
+end 110
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 40
+9.0  drive 0
+13.0 caption Boxed in at the gate.
+13.0 boxin 1.5 1 3
+16.0 door driver open
+16.5 seat driver off
+18.0 caption They push Thandi into the back seat.
+18.0 door rear_left open
+18.5 seat rear_left on
+19.0 door rear_left closed
+20.0 seat driver on
+20.5 door driver closed
+21.0 thumb unknown
+22.0 boxin clear
+22.0 drive 60
+23.0 caption Someone may be Thandi in the back. HijackGuard will not stop the car. It only tracks.
+55.0 drive 0
+62.0 caption They let Thandi out at the roadside.
+62.0 door rear_left open
+62.5 seat rear_left off
+63.0 door rear_left closed
+66.0 drive 50
+70.0 caption Distance is now measured from where Thandi was left.
+
+expect ever_mode TRACK_ONLY
+expect ever_alert POSSIBLE_KIDNAP
+expect ever_mode SUSPECT
+expect ever_mode SAFE_STOP
+expect end_mode IMMOBILISED

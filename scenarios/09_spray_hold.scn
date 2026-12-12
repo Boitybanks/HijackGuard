@@ -1,0 +1,27 @@
+# The optional pepper-spray nozzle: only a deliberate 2-second hold fires
+# it, never a short press, never automatically. The owner then escapes.
+title Deliberate 2 s hold fires the spray
+timing demo
+end 40
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 30
+8.0  drive 0
+12.0 boxin 1.0 1 1
+15.0 caption A short press only sends the silent alert.
+15.0 panic down
+15.4 panic up
+18.0 caption A deliberate 2-second hold fires the spray.
+18.0 panic down
+20.5 panic up
+22.0 boxin clear
+23.0 caption The attacker runs. Thandi drives away and taps: all clear.
+23.0 drive 40
+28.0 thumb owner
+
+expect ever_spray
+expect ever_alert PANIC
+expect ever_alert ALL_CLEAR
+expect never_mode SUSPECT
+expect end_mode NORMAL

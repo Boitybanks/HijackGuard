@@ -1,0 +1,48 @@
+# HERO DEMO. The most common South African hijacking: followed home and
+# boxed in at the gate. Thandi presses the hidden panic button, is pulled
+# out, and a hijacker drives off. HijackGuard lets him leave Thandi, then
+# stops the car safely far away and tells him police are coming.
+title Driveway hijack (hero)
+timing demo
+end 75
+
+0.0  caption Thandi drives home through Orlando West, Soweto.
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 40
+10.0 caption Thandi slows down at the gate.
+10.0 drive 0
+14.0 caption A car stops tight behind. Two men get out.
+14.0 boxin 1.5 1 2
+16.0 caption HijackGuard warns Thandi and starts recording.
+18.0 caption Thandi presses the hidden panic button. Silent alert. No siren.
+18.0 panic down
+18.3 panic up
+21.0 caption They pull Thandi out of the car.
+21.0 door driver open
+21.5 seat driver off
+24.0 caption A hijacker jumps in and touches the start button.
+24.0 seat driver on
+24.8 door driver closed
+25.0 thumb unknown
+25.2 caption The screen says "Driver confirmed". It is lying.
+27.0 boxin clear
+27.0 drive 45
+27.5 caption The car lets him drive away, so the guns leave Thandi.
+33.0 caption Silent alerts and his photo reach the tracker, insurer and police.
+41.0 caption Far from Thandi now. The car asks him to verify.
+52.0 caption He cannot. The car slowly loses power, hazards on.
+63.0 caption Stopped. Doors unlocked. Horn. "Police are on the way."
+68.0 caption He runs. The car is recovered. Nobody was hurt.
+
+expect ever_alert PANIC
+expect ever_alert PRE_ALERT
+expect ever_alert HIJACK_CONFIRMED
+expect ever_mode SUSPECT
+expect ever_mode CHALLENGE
+expect ever_mode SAFE_STOP
+expect never_mode TRACK_ONLY
+expect never_mode CHECK_TOUCH
+expect end_mode IMMOBILISED
+expect ever_siren
+expect never_spray

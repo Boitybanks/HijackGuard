@@ -1,0 +1,21 @@
+# Fingerprint start: strangers and expired guests cannot start the car;
+# a valid guest pass can.
+title Fingerprint start and guest passes
+timing demo
+end 25
+
+0.0  seat driver on
+1.0  caption A stranger tries to start the car.
+1.0  thumb unknown
+4.0  caption Thabo's guest pass expired at 18:00.
+4.0  thumb guest_expired
+8.0  caption A valid guest pass starts the car.
+8.0  thumb guest
+9.0  drive 20
+16.0 drive 0
+20.0 engine off
+
+expect ever_alert START_REFUSED
+expect never_alert HIJACK_CONFIRMED
+expect ever_mode NORMAL
+expect end_mode PARKED

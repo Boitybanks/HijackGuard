@@ -1,0 +1,24 @@
+# A child is asleep in the back seat when the car is taken. The car must
+# never be stopped with the child inside: it tracks only.
+title Child in the back seat
+timing demo
+end 70
+
+0.0  seat driver on
+0.0  seat rear_right on
+1.0  thumb owner
+1.5  drive 40
+9.0  drive 0
+12.0 boxin 1.2 1 2
+15.0 door driver open
+15.5 seat driver off
+18.0 seat driver on
+19.0 thumb unknown
+19.5 boxin clear
+19.5 drive 50
+20.0 caption A child is still in the back. Track only, never stop.
+
+expect ever_alert POSSIBLE_KIDNAP
+expect end_mode TRACK_ONLY
+expect never_mode CHALLENGE
+expect never_mode SAFE_STOP

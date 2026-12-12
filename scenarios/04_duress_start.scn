@@ -1,0 +1,22 @@
+# The hijacker forces the owner to start the car. The owner uses the
+# secret duress finger: the car starts and looks normal, but silently
+# alerts and tracks, and never stops (the owner is still inside).
+title Forced start with the duress finger
+timing demo
+end 60
+
+0.0  caption A hijacker forces Thandi to start the car.
+0.0  seat driver on
+0.5  seat front on
+2.0  thumb duress
+2.1  caption Thandi uses the secret duress finger. The car starts as normal.
+3.0  drive 50
+10.0 caption Silent alert to contacts, tracker and police. The screen shows nothing.
+35.0 drive 80
+50.0 drive 30
+
+expect ever_alert DURESS
+expect end_mode TRACK_ONLY
+expect never_mode SAFE_STOP
+expect never_mode CHALLENGE
+expect never_siren

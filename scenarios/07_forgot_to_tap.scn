@@ -1,0 +1,27 @@
+# False alarm recovery: the owner forgets to tap after opening the gate.
+# HijackGuard quietly suspects, then asks; the owner's thumb clears it
+# and everyone who was alerted gets an all-clear.
+title Owner forgets to tap (false alarm cleared)
+timing demo
+end 60
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 30
+8.0  drive 0
+11.0 door driver open
+11.5 seat driver off
+15.0 seat driver on
+15.5 door driver closed
+16.0 caption Thandi forgets to tap the start button and drives off.
+16.0 drive 50
+24.0 caption No tap: a low-priority "unverified driver" note goes to Thandi's app and tracker.
+40.0 caption The car asks for a thumb. Thandi taps it.
+42.0 thumb owner
+43.0 caption All clear sent. No stop.
+
+expect ever_alert UNVERIFIED_DRIVER
+expect ever_alert ALL_CLEAR
+expect never_alert HIJACK_CONFIRMED
+expect never_mode SAFE_STOP
+expect end_mode NORMAL

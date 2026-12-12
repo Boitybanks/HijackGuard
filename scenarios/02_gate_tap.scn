@@ -1,0 +1,27 @@
+# Everyday life: the owner hops out to open the gate with the engine
+# running, gets back in and taps the start button. No false alarm.
+title Owner opens the gate (no false alarm)
+timing demo
+end 40
+
+0.0  caption Thandi gets home and hops out to open the gate.
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 30
+8.0  drive 0
+13.0 door driver open
+13.5 seat driver off
+18.0 caption Back in the car: one tap on the start button.
+18.0 seat driver on
+18.5 door driver closed
+20.0 thumb owner
+21.0 drive 10
+27.0 drive 0
+30.0 caption Parked at home. Nothing was sent to anyone.
+33.0 engine off
+
+expect ever_mode CHECK_TOUCH
+expect never_mode SUSPECT
+expect never_alert HIJACK_CONFIRMED
+expect never_alert UNVERIFIED_DRIVER
+expect end_mode PARKED

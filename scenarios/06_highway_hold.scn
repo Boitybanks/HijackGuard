@@ -1,0 +1,29 @@
+# The hijacker races onto the highway. HijackGuard never starts a check
+# or a stop above 80 km/h. Even when the check has already failed, it
+# waits (hazards on) until he slows down, then ramps down gently.
+title Highway speed: the stop waits
+timing demo
+end 130
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 40
+9.0  drive 0
+12.0 door driver open
+12.5 seat driver off
+15.0 seat driver on
+16.0 thumb unknown
+16.5 drive 110
+17.0 caption He races onto the highway at 110 km/h.
+40.0 caption Far enough away, but too fast. HijackGuard waits: no check above 80 km/h.
+68.0 caption He slows for traffic. The car asks him to verify.
+68.0 drive 60
+76.0 caption He speeds up again. The check fails at 110 km/h: hazards on, but no stop yet.
+76.0 drive 110
+95.0 caption He slows for the off-ramp. Below 80 km/h the gentle stop begins.
+95.0 drive 60
+
+expect ever_mode CHALLENGE
+expect ever_mode SAFE_STOP
+expect end_mode IMMOBILISED
+expect never_mode TRACK_ONLY
