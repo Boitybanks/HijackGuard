@@ -51,9 +51,5 @@ extern int hg_test_failures;
     } while (0)
 
 void suite_domain(void);
-void suite_guard(void);
-void suite_cmd(void);
-void suite_invariants(void);
-void suite_sim(void);
 
 #endif /* HG_TEST_H */

@@ -28,6 +28,14 @@ static int fail(char *err, size_t err_len, const char *msg)
     return -1;
 }
 
+/* Copy a token into a fixed-size field, cutting it to fit. */
+static void copy_text(char *dst, size_t size, const char *src)
+{
+    size_t n = strnlen(src, size - 1u);
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static bool printable_ascii(const char *line)
 {
     for (const char *p = line; *p != '\0'; p++) {
@@ -232,8 +240,8 @@ static int parse_three(const tokens_t *t, hg_cmd_t *c, char *err, size_t el)
             !valid_word(t->words[2], 11, false)) {
             return fail(err, el, "getaway <PLATE> <colour>");
         }
-        snprintf(c->text, sizeof(c->text), "%s", t->words[1]);
-        snprintf(c->text2, sizeof(c->text2), "%s", t->words[2]);
+        copy_text(c->text, sizeof(c->text), t->words[1]);
+        copy_text(c->text2, sizeof(c->text2), t->words[2]);
         return 0;
     }
     if (is(verb, "profile")) {

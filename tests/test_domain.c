@@ -56,20 +56,24 @@ static void test_departure_without_gps_is_conservative(void)
 
 /* ---- occupancy ---------------------------------------------------------- */
 
+static const hg_profiles_t PROFILES = {
+    .owner_kg = 68.0f, .family_kg = {0}, .n_family = 0, .tolerance_kg = 6.0f,
+};
+
 static void test_seat_bounce_is_ignored(void)
 {
     hg_occupancy_t o;
     hg_occ_init(&o);
-    bool raw[HG_SEAT_COUNT] = {true, false, false, false};
-    hg_occ_edges_t e = hg_occ_update(&o, raw, 0, 500);
+    float kg[HG_SEAT_COUNT] = {70.0f, 0.0f, 0.0f, 0.0f};
+    hg_occ_edges_t e = hg_occ_update(&o, kg, 0, 500);
     CHECK_EQ(e.became_occupied, 0);
-    raw[0] = false; /* bounce back before 500 ms */
-    e = hg_occ_update(&o, raw, 200, 500);
-    raw[0] = true;
-    e = hg_occ_update(&o, raw, 300, 500);
-    e = hg_occ_update(&o, raw, 700, 500);
+    kg[0] = 0.0f; /* bounce back before 500 ms */
+    e = hg_occ_update(&o, kg, 200, 500);
+    kg[0] = 70.0f;
+    e = hg_occ_update(&o, kg, 300, 500);
+    e = hg_occ_update(&o, kg, 700, 500);
     CHECK_EQ(e.became_occupied, 0); /* only 400 ms since the bounce */
-    e = hg_occ_update(&o, raw, 800, 500);
+    e = hg_occ_update(&o, kg, 800, 500);
     CHECK_EQ(e.became_occupied, 1u << HG_SEAT_DRIVER);
 }
 
@@ -77,37 +81,38 @@ static void test_known_passenger_is_possible_owner(void)
 {
     hg_occupancy_t o;
     hg_occ_init(&o);
-    bool raw[HG_SEAT_COUNT] = {true, false, false, true};
-    hg_occ_update(&o, raw, 0, 0);
-    hg_occ_update(&o, raw, 1, 0);
+    hg_sensors_t s;
+    memset(&s, 0, sizeof(s));
+    s.seat_kg[HG_SEAT_DRIVER] = 68.0f;
+    s.seat_kg[HG_SEAT_REAR_RIGHT] = 25.0f; /* a child, no profile */
+    hg_occ_update(&o, s.seat_kg, 0, 0);
     hg_occ_mark_verified(&o);
-    CHECK(hg_occ_possible_owner_inside(&o, false));
-    raw[HG_SEAT_REAR_RIGHT] = false;
-    hg_occ_update(&o, raw, 2, 0);
-    CHECK(!hg_occ_possible_owner_inside(&o, false));
-    CHECK(hg_occ_possible_owner_inside(&o, true)); /* boot radar */
+    CHECK(hg_occ_possible_owner_inside(&o, &s, &PROFILES));
+    s.seat_kg[HG_SEAT_REAR_RIGHT] = 0.0f; /* the child got out */
+    hg_occ_update(&o, s.seat_kg, 1, 0);
+    CHECK(!hg_occ_possible_owner_inside(&o, &s, &PROFILES));
+    s.boot_person = true; /* boot radar sees someone */
+    CHECK(hg_occ_possible_owner_inside(&o, &s, &PROFILES));
 }
 
-static void test_takeover_arrivals_count_new_ones_do_not(void)
+static void test_owner_weight_in_a_passenger_seat_counts(void)
 {
     hg_occupancy_t o;
     hg_occ_init(&o);
-    bool raw[HG_SEAT_COUNT] = {true, false, false, false};
-    hg_occ_update(&o, raw, 0, 0);
+    hg_sensors_t s;
+    memset(&s, 0, sizeof(s));
+    s.seat_kg[HG_SEAT_DRIVER] = 68.0f;
+    hg_occ_update(&o, s.seat_kg, 0, 0);
     hg_occ_mark_verified(&o);
-    hg_occ_watch_takeover(&o, true);
-    raw[HG_SEAT_REAR_LEFT] = true; /* pushed in during the takeover */
-    hg_occ_update(&o, raw, 1, 0);
-    CHECK(hg_occ_possible_owner_inside(&o, false));
+    s.seat_kg[HG_SEAT_DRIVER] = 92.0f;    /* hijacker drives            */
+    s.seat_kg[HG_SEAT_REAR_LEFT] = 69.0f; /* owner pushed into the back */
+    hg_occ_update(&o, s.seat_kg, 1, 0);
+    CHECK(hg_occ_possible_owner_inside(&o, &s, &PROFILES));
 
-    hg_occupancy_t p;
-    hg_occ_init(&p);
-    raw[HG_SEAT_REAR_LEFT] = false;
-    hg_occ_update(&p, raw, 0, 0);
-    hg_occ_mark_verified(&p);
-    raw[HG_SEAT_FRONT] = true; /* sits down later, nobody watching */
-    hg_occ_update(&p, raw, 1, 0);
-    CHECK(!hg_occ_possible_owner_inside(&p, false));
+    s.seat_kg[HG_SEAT_REAR_LEFT] = 0.0f;
+    s.seat_kg[HG_SEAT_FRONT] = 95.0f; /* a second hijacker, not a profile */
+    hg_occ_update(&o, s.seat_kg, 2, 0);
+    CHECK(!hg_occ_possible_owner_inside(&o, &s, &PROFILES));
 }
 
 /* ---- box-in ------------------------------------------------------------- */
@@ -119,7 +124,7 @@ static hg_sensors_t boxed_in(void)
     s.speed_kmh = 0.0f;
     s.rear_gap_m = 1.5f;
     s.rear_stopped = true;
-    s.people_near = 2;
+    s.people_from_rear = 2; /* got out of the car behind */
     return s;
 }
 
@@ -141,7 +146,7 @@ static void test_boxin_ignores_traffic(void)
     hg_boxin_t b;
     hg_boxin_init(&b);
     hg_sensors_t s = boxed_in();
-    s.people_near = 0; /* a car behind at a robot, nobody walking up */
+    s.people_from_rear = 0; /* a car behind at a robot, nobody got out */
     CHECK(!hg_boxin_step(&b, &s, 0, cfg()));
     CHECK(!hg_boxin_step(&b, &s, 5000, cfg()));
     s = boxed_in();
@@ -231,7 +236,7 @@ static void test_queue_is_fifo(void)
     hg_alertq_t q;
     hg_alertq_init(&q);
     hg_alert_t a1 = alert(HG_ALERT_PANIC, HG_SEV_CRITICAL, 1);
-    hg_alert_t a2 = alert(HG_ALERT_HIJACK, HG_SEV_CRITICAL, 2);
+    hg_alert_t a2 = alert(HG_ALERT_HIJACK_CONFIRMED, HG_SEV_CRITICAL, 2);
     hg_alertq_push(&q, &a1);
     hg_alertq_push(&q, &a2);
     hg_alert_t out;
@@ -270,7 +275,7 @@ static void test_queue_full_of_critical_keeps_the_first(void)
     hg_alertq_t q;
     hg_alertq_init(&q);
     for (uint64_t i = 0; i < HG_ALERTQ_CAP + 5; i++) {
-        hg_alert_t a = alert(HG_ALERT_HIJACK, HG_SEV_CRITICAL, i);
+        hg_alert_t a = alert(HG_ALERT_HIJACK_CONFIRMED, HG_SEV_CRITICAL, i);
         hg_alertq_push(&q, &a);
     }
     hg_alert_t out;
@@ -299,7 +304,7 @@ void suite_domain(void)
     RUN(test_departure_without_gps_is_conservative);
     RUN(test_seat_bounce_is_ignored);
     RUN(test_known_passenger_is_possible_owner);
-    RUN(test_takeover_arrivals_count_new_ones_do_not);
+    RUN(test_owner_weight_in_a_passenger_seat_counts);
     RUN(test_boxin_needs_the_pattern_to_hold);
     RUN(test_boxin_ignores_traffic);
     RUN(test_cap_falls_at_one_metre_per_second_squared);

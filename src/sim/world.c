@@ -48,6 +48,14 @@ static void apply_profile(hg_world_t *w, const hg_cmd_t *c)
     w->guard.profiles = w->profiles;
 }
 
+/* Copy scenario text into a fixed-size field, cutting it to fit. */
+static void copy_text(char *dst, size_t size, const char *src)
+{
+    size_t n = strnlen(src, size - 1u);
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static bool apply_vision(hg_world_t *w, const hg_cmd_t *c)
 {
     hg_vehicle_t *car = &w->car;
@@ -58,11 +66,11 @@ static bool apply_vision(hg_world_t *w, const hg_cmd_t *c)
         car->outside_masked = (uint8_t)c->c;
         return true;
     case HG_CMD_GETAWAY:
-        snprintf(car->plate, sizeof(car->plate), "%s", c->text);
-        snprintf(car->car_colour, sizeof(car->car_colour), "%s", c->text2);
+        copy_text(car->plate, sizeof(car->plate), c->text);
+        copy_text(car->car_colour, sizeof(car->car_colour), c->text2);
         return true;
     case HG_CMD_CLOTHING:
-        snprintf(car->clothing, sizeof(car->clothing), "%s", c->text);
+        copy_text(car->clothing, sizeof(car->clothing), c->text);
         return true;
     case HG_CMD_CAMERA:
         car->camera_blocked = c->on != 0;
