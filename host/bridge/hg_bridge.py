@@ -45,13 +45,15 @@ class Gateway:
         self.subs_lock = threading.Lock()
         self.subs = set()
         self.hello = None          # replayed to every browser that joins
+        self.recorder = None       # the recorder's last status, replayed too
         threading.Thread(target=self._run, daemon=True).start()
 
     def subscribe(self):
         q = queue.Queue(maxsize=2000)
         with self.subs_lock:
-            if self.hello:
-                q.put_nowait(self.hello)
+            for line in (self.hello, self.recorder):
+                if line:
+                    q.put_nowait(line)
             self.subs.add(q)
         return q
 
@@ -63,6 +65,8 @@ class Gateway:
         with self.subs_lock:
             if '"ev":"hello"' in line:
                 self.hello = line
+            elif '"ev":"recorder"' in line:
+                self.recorder = line
             for q in list(self.subs):
                 try:
                     q.put_nowait(line)
@@ -111,6 +115,48 @@ class Gateway:
                 self.sock = None
             self._status("Lost the QNX car. Reconnecting...")
             time.sleep(2)
+
+
+class RecorderLink:
+    """I listen to hg_recorder.py on QNX and pass its news to the browsers.
+
+    When the recorder disappears (it crashed, or someone killed it to prove
+    a point) I say so at once, so the dashboard shows it going offline
+    while the car carries on without it.
+    """
+
+    def __init__(self, gw, host, port):
+        self.gw, self.host, self.port = gw, host, port
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        was_up = False
+        while True:
+            try:
+                with socket.create_connection((self.host, self.port), timeout=5) as s:
+                    s.settimeout(None)
+                    was_up = True
+                    print(f"hg_bridge: recorder connected at {self.host}:{self.port}")
+                    buf = b""
+                    while True:
+                        data = s.recv(65536)
+                        if not data:
+                            break
+                        buf += data
+                        while b"\n" in buf:
+                            raw, buf = buf.split(b"\n", 1)
+                            line = raw.decode("utf-8", "replace").strip()
+                            if line:
+                                self.gw._publish(line)
+            except OSError:
+                pass
+            if was_up:
+                was_up = False
+                print("hg_bridge: recorder went offline", file=sys.stderr)
+                self.gw._publish(json.dumps(
+                    {"t": 0, "ev": "recorder", "status": "offline"},
+                    separators=(",", ":")))
+            time.sleep(1)
 
 
 def make_handler(gw):
@@ -199,11 +245,15 @@ def main():
     ap = argparse.ArgumentParser(description="Dashboard bridge to QNX")
     ap.add_argument("--qnx", required=True, help="QNX target address")
     ap.add_argument("--qnx-port", type=int, default=7070)
+    ap.add_argument("--recorder-port", type=int, default=7071,
+                    help="hg_recorder.py on QNX (0 = don't connect)")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--addr", default="127.0.0.1")
     args = ap.parse_args()
 
     gw = Gateway(args.qnx, args.qnx_port)
+    if args.recorder_port:
+        RecorderLink(gw, args.qnx, args.recorder_port)
     srv = ThreadingHTTPServer((args.addr, args.port), make_handler(gw))
     srv.daemon_threads = True
     print(f"hg_bridge: open http://localhost:{args.port} in your browser")

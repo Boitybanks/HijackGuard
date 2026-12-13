@@ -68,7 +68,51 @@ const el = (tag, cls, text) => {
 const st = {
   mode: "PARKED", trail: [], ownerSpot: null, timing: "demo",
   locations: 0, locRow: null, lastCaption: 0,
+  alertRows: new Map(),   // "KIND@raised" -> its <li>, to stamp signatures on
+  sigs: new Map(),        // signatures that arrived before their alert
+  signed: 0,
 };
+
+/* ---- the evidence recorder (hg_recorder.py on QNX) ---------------------- */
+
+function stampSignature(li, s) {
+  if (li.querySelector(".sig")) return;
+  li.appendChild(el("div", "sig", `✓ Signed ${s.alg} ${s.sig.slice(0, 16)}…`));
+}
+
+function onSigned(s) {
+  st.signed++;
+  const key = `${s.kind}@${Number(s.raised).toFixed(2)}`;
+  const li = st.alertRows.get(key);
+  if (li) stampSignature(li, s); else st.sigs.set(key, s);
+  setRecorderFacts({ rows: s.rows, key_id: s.key_id });
+}
+
+let recFacts = {};
+function setRecorderFacts(f) {
+  Object.assign(recFacts, f);
+  const dl = $("recFacts");
+  const rows = [
+    ["Alerts signed", String(st.signed)],
+    ["Rows saved (SQLite)", recFacts.rows !== undefined ? String(recFacts.rows) : "—"],
+    ["Signing key", recFacts.key_id ? `HMAC-SHA256 · ${recFacts.key_id}` : "—"],
+    ["slogger2", recFacts.slog2 === undefined ? "—" : recFacts.slog2 ? "writing" : "not available"],
+  ];
+  dl.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
+}
+
+function onRecorder(r) {
+  $("recCard").hidden = false;
+  const card = $("recCard"), status = $("recStatus");
+  const online = r.status === "online";
+  status.className = "rec-status " + (online ? "online" : "offline");
+  status.textContent = online
+    ? `● Online (pid ${r.pid})`
+    : "● OFFLINE: the recorder is gone. The car carries on without it.";
+  card.classList.toggle("offline", !online);
+  if (online) setRecorderFacts({ rows: r.rows, key_id: r.key_id, slog2: r.slog2 });
+  if (!online) toast("Evidence recorder stopped. The guard is unaffected.");
+}
 
 /* ---- sending commands --------------------------------------------------- */
 
@@ -348,6 +392,9 @@ function addAlert(a) {
   const dests = el("div", "dests");
   (a.to || []).forEach((d) => dests.appendChild(el("span", "", DEST[d] || d)));
   li.append(k, el("div", "tx", `${a.raised.toFixed(1)}s · ${a.text}`), dests);
+  const key = `${a.kind}@${Number(a.raised).toFixed(2)}`;
+  st.alertRows.set(key, li);
+  if (st.sigs.has(key)) { stampSignature(li, st.sigs.get(key)); st.sigs.delete(key); }
   feed.prepend(li);
   while (feed.children.length > 40) feed.lastChild.remove();
 }
@@ -357,6 +404,9 @@ function resetView(hello) {
   st.ownerSpot = null;
   st.locations = 0;
   st.locRow = null;
+  st.alertRows.clear();
+  st.sigs.clear();
+  st.signed = 0;
   st.timing = hello.timing || "demo";
   $("alerts").replaceChildren();
   $("log").replaceChildren();
@@ -426,6 +476,15 @@ function handle(m) {
     }
     case "error":
       toast(m.why);
+      break;
+    case "recorder":
+      onRecorder(m);
+      break;
+    case "signed":
+      onSigned(m);
+      break;
+    case "stored":
+      setRecorderFacts({ rows: m.rows });
       break;
     default:
       if (m.ev && m.t !== undefined) logLine(m.t, [el("b", "", m.ev.replaceAll("_", " "))]);

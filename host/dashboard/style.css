@@ -180,6 +180,13 @@ h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
 .evidence dt { color: var(--muted); }
 .evidence dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* ---- recorder ---------------------------------------------------------- */
+.rec-status { font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--muted); }
+.rec-status.online { color: var(--green); }
+.rec-status.offline { color: var(--red); }
+.recorder.offline { border-color: var(--red); animation: flash .8s ease-out; }
+.sig { margin-top: 5px; font-size: 11px; color: var(--green); font-family: ui-monospace, Consolas, monospace; }
+
 /* ---- dock ------------------------------------------------------------- */
 .dock {
   display: flex; gap: 22px; padding: 14px 22px 18px; border-top: 1px solid var(--line);
