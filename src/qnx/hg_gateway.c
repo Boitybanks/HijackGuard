@@ -72,7 +72,7 @@ static void write_error(client_t *c, const char *why)
     safe[i] = '\0';
     char line[200];
     int n = snprintf(line, sizeof(line),
-                     "{\"t\":0,\"type\":\"error\",\"why\":\"%s\"}\n", safe);
+                     "{\"t\":0,\"ev\":\"error\",\"why\":\"%s\"}\n", safe);
     if (n > 0) {
         write_all(c, line, (size_t)n);
     }

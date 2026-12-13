@@ -4,6 +4,7 @@
 #   make sanitize    the same under AddressSanitizer + UBSan
 #   make coverage    line coverage of the domain core (gcov)
 #   make demo-json   record each scenario as JSON lines for the dashboard
+#   make dashboard   run the car on this PC: open http://localhost:8080
 #   make qnx         cross-compile the QNX processes with qcc (needs SDP 8.0)
 #   make clean
 
@@ -32,7 +33,7 @@ REPLAY     := $(BUILD)/hg_replay
 HOSTD      := $(BUILD)/hg_hostd
 SCENARIOS  := $(sort $(wildcard scenarios/*.scn))
 
-.PHONY: all host-test test replay sanitize coverage demo-json qnx clean \
+.PHONY: all host-test test replay sanitize coverage demo-json dashboard qnx clean \
         print-%
 
 all: $(REPLAY) $(TEST_BIN) $(HOSTD)
@@ -81,6 +82,9 @@ demo-json: $(REPLAY)
 	  $(REPLAY) --json $$s > host/dashboard/demo/$$n.jsonl || exit 1; \
 	  echo "recorded host/dashboard/demo/$$n.jsonl"; \
 	done
+
+dashboard: $(HOSTD)
+	$(HOSTD) -p 8080
 
 # ---- QNX (needs QNX SDP 8.0: source ~/qnx800/qnxsdp-env.sh first) -------
 QCC      ?= qcc

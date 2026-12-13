@@ -208,7 +208,11 @@ static void emit_tick(hg_runtime_t *rt, const hg_tick_report_t *r)
     char line[LINE_MAX_LEN];
     const hg_world_t *w = &rt->world;
     for (unsigned i = 0; i < w->out.n_events; i++) {
-        out_line(rt, line, hg_json_event(line, sizeof(line), w, &w->out.events[i]));
+        const hg_event_t *ev = &w->out.events[i];
+        if (ev->kind == HG_EV_ALERT) {
+            continue;   /* sent below as a full alert, with its delivery */
+        }
+        out_line(rt, line, hg_json_event(line, sizeof(line), w, ev));
     }
     for (unsigned i = 0; i < r->n_alerts; i++) {
         out_line(rt, line, hg_json_alert(line, sizeof(line), w, &r->alerts[i]));
