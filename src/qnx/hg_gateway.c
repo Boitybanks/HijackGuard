@@ -1,9 +1,9 @@
 /*
  * hg_gateway.c - the bridge between QNX and the dashboard.
  *
- * I listen on a TCP port. The dashboard (through host/bridge) sends me
- * command lines and I stream back the core's JSON lines. One dashboard
- * at a time; a new one simply waits until the last one leaves.
+ * I listen on a TCP port. Listeners (the dashboard through host/bridge,
+ * and hg_recorder.py) send me command lines and I stream every one of
+ * them all of the core's JSON lines. Up to four listeners at once.
  *
  *   hg_gateway [-p port]       default port 7070, all interfaces
  *
@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/neutrino.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include "hg_ipc.h"
@@ -134,49 +135,125 @@ static void *reader_thread(void *arg)
     return NULL;
 }
 
-/* ---- streaming the core's lines ----------------------------------------- */
+/* ---- the listeners --------------------------------------------------------
+ *
+ * Up to MAX_CLIENTS listeners at once: usually the dashboard (through the
+ * bridge on the PC) and hg_recorder.py (the evidence recorder on QNX).
+ * One pump thread hands every line to all of them. A listener that stops
+ * reading for SEND_TIMEOUT_S is dropped, so it can't hold up the others,
+ * and the core never waits on any of us.
+ */
 
-static void pump(client_t *c, int core)
+#define MAX_CLIENTS    4
+#define SEND_TIMEOUT_S 2
+
+typedef struct {
+    client_t  c;
+    pthread_t reader;
+    bool      used;
+} slot_t;
+
+static slot_t          g_slots[MAX_CLIENTS];
+static pthread_mutex_t g_slots_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Free the slots of listeners that left. Call with g_slots_lock held. */
+static void reap_gone(void)
 {
-    static hg_reply_lines_t lines;
-    hg_msg_wait_t want = {.type = HG_MSG_WAIT_LINES, .max_bytes = HG_LINES_MAX};
-    uint16_t hello = HG_MSG_HELLO;
-    (void)MsgSend(core, &hello, sizeof(hello), NULL, 0);
-
-    while (!atomic_load(&c->gone)) {
-        if (MsgSend(core, &want, sizeof(want), &lines, sizeof(lines)) == -1) {
-            write_error(c, "lost the core");
-            return;
-        }
-        if (lines.len > HG_LINES_MAX) {
-            return;
-        }
-        if (lines.dropped > 0) {
-            write_error(c, "dashboard too slow: some lines were dropped");
-        }
-        if (!write_all(c, lines.data, lines.len)) {
-            return;
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        slot_t *s = &g_slots[i];
+        if (s->used && atomic_load(&s->c.gone)) {
+            shutdown(s->c.fd, SHUT_RDWR);   /* wakes its reader thread */
+            pthread_join(s->reader, NULL);
+            pthread_mutex_destroy(&s->c.write_lock);
+            close(s->c.fd);
+            s->used = false;
+            fputs("hg_gateway: a listener left", stderr);
+            fputc('\n', stderr);
         }
     }
 }
 
-static void serve(int fd, int core)
+static void broadcast(const char *p, size_t n)
 {
-    client_t c;
-    c.fd = fd;
-    pthread_mutex_init(&c.write_lock, NULL);
-    atomic_store(&c.gone, false);
-    pthread_t rd;
-    if (pthread_create(&rd, NULL, reader_thread, &c) != 0) {
+    pthread_mutex_lock(&g_slots_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (g_slots[i].used && !atomic_load(&g_slots[i].c.gone)) {
+            (void)write_all(&g_slots[i].c, p, n);
+        }
+    }
+    reap_gone();
+    pthread_mutex_unlock(&g_slots_lock);
+}
+
+static void broadcast_error(const char *why)
+{
+    pthread_mutex_lock(&g_slots_lock);
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (g_slots[i].used && !atomic_load(&g_slots[i].c.gone)) {
+            write_error(&g_slots[i].c, why);
+        }
+    }
+    pthread_mutex_unlock(&g_slots_lock);
+}
+
+static void *pump_thread(void *arg)
+{
+    int core = *(int *)arg;
+    static hg_reply_lines_t lines;
+    hg_msg_wait_t want = {.type = HG_MSG_WAIT_LINES, .max_bytes = HG_LINES_MAX};
+    for (;;) {
+        if (MsgSend(core, &want, sizeof(want), &lines, sizeof(lines)) == -1) {
+            broadcast_error("lost the core");
+            sleep(1);
+            continue;
+        }
+        if (lines.len > HG_LINES_MAX) {
+            continue;
+        }
+        if (lines.dropped > 0) {
+            broadcast_error("a listener was too slow: some lines were dropped");
+        }
+        broadcast(lines.data, lines.len);
+    }
+    return NULL;
+}
+
+/* A new listener: give it a slot, its own reader, and a fresh picture. */
+static void add_listener(int fd, int core)
+{
+    struct timeval tv = {.tv_sec = SEND_TIMEOUT_S, .tv_usec = 0};
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+    pthread_mutex_lock(&g_slots_lock);
+    reap_gone();
+    slot_t *s = NULL;
+    for (int i = 0; i < MAX_CLIENTS && s == NULL; i++) {
+        if (!g_slots[i].used) {
+            s = &g_slots[i];
+        }
+    }
+    if (s == NULL) {
+        pthread_mutex_unlock(&g_slots_lock);
+        static const char full[] =
+            "{\"t\":0,\"ev\":\"error\",\"why\":\"gateway full\"}\n";
+        (void)send(fd, full, sizeof(full) - 1u, MSG_NOSIGNAL);
         close(fd);
         return;
     }
-    pump(&c, core);
-    atomic_store(&c.gone, true);
-    shutdown(fd, SHUT_RDWR);
-    pthread_join(rd, NULL);
-    pthread_mutex_destroy(&c.write_lock);
-    close(fd);
+    s->c.fd = fd;
+    pthread_mutex_init(&s->c.write_lock, NULL);
+    atomic_store(&s->c.gone, false);
+    if (pthread_create(&s->reader, NULL, reader_thread, &s->c) != 0) {
+        pthread_mutex_destroy(&s->c.write_lock);
+        close(fd);
+        pthread_mutex_unlock(&g_slots_lock);
+        return;
+    }
+    s->used = true;
+    pthread_mutex_unlock(&g_slots_lock);
+
+    uint16_t hello = HG_MSG_HELLO;   /* everyone gets hello + full state */
+    (void)MsgSend(core, &hello, sizeof(hello), NULL, 0);
 }
 
 /* ---- main --------------------------------------------------------------- */
@@ -194,7 +271,7 @@ static int listen_on(int port)
     a.sin_family = AF_INET;
     a.sin_port = htons((uint16_t)port);
     a.sin_addr.s_addr = htonl(INADDR_ANY);
-    if (bind(s, (struct sockaddr *)&a, sizeof(a)) != 0 || listen(s, 1) != 0) {
+    if (bind(s, (struct sockaddr *)&a, sizeof(a)) != 0 || listen(s, 4) != 0) {
         close(s);
         return -1;
     }
@@ -228,7 +305,15 @@ int main(int argc, char **argv)
         perror("hg_gateway: listen");
         return 1;
     }
-    fprintf(stderr, "hg_gateway: dashboard port %d\n", port);
+    static int core_coid;
+    core_coid = core;
+    pthread_t pump;
+    if (pthread_create(&pump, NULL, pump_thread, &core_coid) != 0) {
+        perror("hg_gateway: pump thread");
+        return 1;
+    }
+    fprintf(stderr, "hg_gateway: listening on port %d (up to %d listeners)\n",
+            port, MAX_CLIENTS);
     for (;;) {
         struct sockaddr_in peer;
         socklen_t plen = sizeof(peer);
@@ -238,8 +323,7 @@ int main(int argc, char **argv)
         }
         char ip[INET_ADDRSTRLEN] = "?";
         inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
-        fprintf(stderr, "hg_gateway: dashboard joined from %s\n", ip);
-        serve(fd, core);
-        fprintf(stderr, "hg_gateway: dashboard left\n");
+        fprintf(stderr, "hg_gateway: listener joined from %s\n", ip);
+        add_listener(fd, core);
     }
 }

@@ -122,13 +122,21 @@ static int send_press(int down, char *why, size_t why_len)
     return 0;
 }
 
+static pthread_mutex_t g_route_lock = PTHREAD_MUTEX_INITIALIZER;
+
 int hg_route_line(const char *line, char *why, size_t why_len)
 {
+    /* Several gateway listeners may send at once; the lazy connections
+     * above are shared, so one line at a time. */
+    pthread_mutex_lock(&g_route_lock);
+    int rc;
     if (strcmp(line, "panic down") == 0) {
-        return send_press(1, why, why_len);
+        rc = send_press(1, why, why_len);
+    } else if (strcmp(line, "panic up") == 0) {
+        rc = send_press(0, why, why_len);
+    } else {
+        rc = send_cmd(line, why, why_len);
     }
-    if (strcmp(line, "panic up") == 0) {
-        return send_press(0, why, why_len);
-    }
-    return send_cmd(line, why, why_len);
+    pthread_mutex_unlock(&g_route_lock);
+    return rc;
 }
