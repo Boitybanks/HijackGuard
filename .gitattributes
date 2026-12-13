@@ -1,4 +1,4 @@
-* text=auto eol=lf
-*.png binary
-*.jpg binary
-*.pdf binary
+# Scripts that run on QNX or Linux must keep Unix line endings.
+*.sh text eol=lf
+*.py text eol=lf
+*.scn text eol=lf
