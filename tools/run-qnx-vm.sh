@@ -41,7 +41,10 @@ for f in ifs.bin disk-qemu disk-qemu.vmdk; do
 done
 cd "$RUN_DIR"
 
-accel=(-cpu max)
+# Without KVM, QEMU emulates the CPU. "-cpu max" makes QNX's OpenSSL pick
+# code paths the emulator gets wrong (ssh-keygen dies with a memory fault),
+# so I use a plainer CPU there. HG_CPU overrides it.
+accel=(-cpu "${HG_CPU:-Nehalem}")
 if [ -w /dev/kvm ]; then
     accel=(-enable-kvm -cpu host)
 else
@@ -54,14 +57,19 @@ args=(-smp 2 "${accel[@]}" -m 1G
       -drive file=disk-qemu.vmdk,if=ide,id=drv0
       -netdev "$net" -device virtio-net-pci,netdev=net0
       -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0
-      -kernel ifs.bin -nographic -pidfile "$RUN_DIR/qemu.pid")
+      -kernel ifs.bin -pidfile "$RUN_DIR/qemu.pid")
 
 if [ $headless = 1 ]; then
-    qemu-system-x86_64 "${args[@]}" -serial file:"$RUN_DIR/console.log" \
-        -monitor none -daemonize
+    # -nographic can't be mixed with -daemonize, so I switch the screen off
+    # with -display none and send the serial console to a file instead.
+    # The console is logged to console.log and also open on WSL port 4555,
+    # so a script (or `nc localhost 4555`) can log in even without ssh.
+    qemu-system-x86_64 "${args[@]}" -display none \
+        -chardev socket,id=ser0,host=127.0.0.1,port=4555,server=on,wait=off,logfile="$RUN_DIR/console.log" \
+        -serial chardev:ser0 -monitor none -daemonize
     echo "QNX is booting in the background (console: $RUN_DIR/console.log)."
     echo "In ~20 s: ssh -p 2222 root@localhost"
 else
     echo "Booting QNX. Ctrl-A then X stops the VM."
-    qemu-system-x86_64 "${args[@]}" -serial mon:stdio
+    qemu-system-x86_64 "${args[@]}" -nographic -serial mon:stdio
 fi

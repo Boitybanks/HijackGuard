@@ -313,14 +313,34 @@ mkqnximage.bat --type=qemu --python=yes --ssh-ident=C:/Users/<you>/.ssh/id_ed255
 
 No SSH key yet? Make one first: `ssh-keygen -t ed25519`.
 
-The default image leaves out the SQLite library that Python's `sqlite3`
-needs. Add these two lines to `hg-vm\local\snippets\system_files.custom`,
-then run `mkqnximage.bat --noprompt --build` again:
+Three fixes before the image is ready for HijackGuard:
 
-```
-lib/libsqlite3.so.1=usr/lib/libsqlite3.so.1
-[type=link] lib/libsqlite3.so=libsqlite3.so.1
-```
+1. **Python's library.** On Windows, mkqnximage's compile step quietly fails
+   (it finds the Microsoft Store `python3` stub) and leaves Python on QNX with
+   no library: `No module named 'encodings'`. Stage it properly with a real
+   Python 3.13:
+   ```bat
+   python tools\qnx-python-pyc.py C:\Users\<you>\qnx800 C:\Users\<you>\Projects\hg-vm
+   ```
+2. **SQLite and the ICU library it needs.** Add these lines to
+   `hg-vm\local\snippets\system_files.custom`:
+   ```
+   lib/libsqlite3.so.1=usr/lib/libsqlite3.so.1
+   [type=link] lib/libsqlite3.so=libsqlite3.so.1
+   lib/libicui18n.so.67=usr/lib/libicui18n.so.67
+   lib/libicuuc.so.67=usr/lib/libicuuc.so.67
+   lib/libicudata.so.67=usr/lib/libicudata.so.67
+   ```
+3. **sshd without KVM.** When QEMU emulates the CPU, sshd's OpenSSL dies
+   with a memory fault. Add this to `hg-vm\local\snippets\post_start.custom`
+   so QNX starts it again on OpenSSL's plain code paths:
+   ```sh
+   if ! pidin -f a | grep -q sshd; then
+       OPENSSL_ia32cap=0:0 /system/bin/sshd -f /system/etc/ssh/sshd_config
+   fi
+   ```
+
+Then run `mkqnximage.bat --noprompt --build` again.
 
 ### 4. Boot QNX (WSL Ubuntu)
 
@@ -337,6 +357,11 @@ and open Ubuntu again. To boot:
 bash tools/run-qnx-vm.sh        # QNX console here; Ctrl-A then X stops it
 bash tools/run-qnx-vm.sh -h     # or in the background
 ```
+
+In the background, the QNX console is logged to `~/hg-vm/console.log` and
+open on WSL port 4555 (`nc localhost 4555`) for when ssh isn't up. Without
+KVM, QNX still boots and HijackGuard still runs, just slower, and the panic
+benchmark times are not meaningful.
 
 QNX boots in a few seconds. Ports 2222 (ssh), 7070 (gateway) and 7071
 (recorder) are forwarded to `localhost`.
