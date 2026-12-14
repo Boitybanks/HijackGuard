@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "invariants.h"
+#include "threat.h"
 
 #define EPS_KMH 0.01f
 
@@ -225,12 +226,35 @@ static void check_autostart(ctx_t *c, const hg_inputs_t *in,
     }
 }
 
-static void check_pre_alert(ctx_t *c, const hg_outputs_t *out)
+/*
+ * No single clue decides; clues together never wait. I keep my own record
+ * of box-in warnings and read balaclavas and weapons from the sensors.
+ */
+static void check_pre_alert(ctx_t *c, const hg_guard_t *g,
+                            const hg_sensors_t *s, const hg_outputs_t *out,
+                            uint64_t now)
 {
-    if (has_event(out, HG_EV_BOXIN_WARNING) &&
-        !has_alert(out, HG_ALERT_PRE_ALERT)) {
-        breach(c, HG_INV_PRE_ALERT_IMMEDIATE, "box-in without a pre-alert");
+    hg_monitor_t *m = c->m;
+    if (has_event(out, HG_EV_BOXIN_WARNING)) {
+        m->boxin_seen = true;
+        m->boxin_seen_at = now;
     }
+    bool boxin = m->boxin_seen &&
+                 now - m->boxin_seen_at <= g->cfg->armed_window_ms;
+    uint8_t vision = hg_threat_vision_clues(boxin, s);
+    bool threat = hg_threat_possible(vision);
+    bool calm = !m->has_prev || m->prev_mode == HG_MODE_PARKED ||
+                m->prev_mode == HG_MODE_NORMAL ||
+                m->prev_mode == HG_MODE_CHECK_TOUCH;
+    bool pre = has_alert(out, HG_ALERT_PRE_ALERT);
+    if (threat && !m->threat_prev && calm && !pre) {
+        breach(c, HG_INV_PRE_ALERT_IMMEDIATE,
+               "clues added up without a pre-alert");
+    }
+    if (pre && !threat) {
+        breach(c, HG_INV_PRE_ALERT_IMMEDIATE, "pre-alert on a single clue");
+    }
+    m->threat_prev = threat;
 }
 
 static void check_evidence_first(ctx_t *c, const hg_outputs_t *out)
@@ -280,7 +304,7 @@ int hg_monitor_check(hg_monitor_t *m, const hg_guard_t *g,
     check_screen(&c, out);
     check_owner(&c, in, out);
     check_autostart(&c, in, out);
-    check_pre_alert(&c, out);
+    check_pre_alert(&c, g, s, out, now);
     check_evidence_first(&c, out);
 
     m->has_prev = true;

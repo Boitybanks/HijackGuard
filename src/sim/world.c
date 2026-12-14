@@ -64,6 +64,7 @@ static bool apply_vision(hg_world_t *w, const hg_cmd_t *c)
         car->outside_people = (uint8_t)c->a;
         car->outside_faces = (uint8_t)c->b;
         car->outside_masked = (uint8_t)c->c;
+        car->outside_armed = (uint8_t)c->d;
         return true;
     case HG_CMD_GETAWAY:
         copy_text(car->plate, sizeof(car->plate), c->text);
@@ -185,6 +186,7 @@ static void route_alerts(hg_world_t *w, hg_tick_report_t *r)
         a.kind = ev->alert;
         a.sev = ev->sev;
         a.dest = ev->dest;
+        a.clues = ev->clues;
         a.t_ms = w->now_ms;
         a.lat = w->sensors.lat;
         a.lon = w->sensors.lon;

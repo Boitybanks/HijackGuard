@@ -32,6 +32,7 @@ void hg_evidence_observe(hg_evidence_t *e, const hg_sensors_t *s,
     e->outside_people = max_u8(e->outside_people, s->outside_people);
     e->outside_faces = max_u8(e->outside_faces, s->outside_faces);
     e->outside_masked = max_u8(e->outside_masked, s->outside_masked);
+    e->outside_armed = max_u8(e->outside_armed, s->outside_armed);
     keep_text(e->plate, sizeof(e->plate), s->plate);
     keep_text(e->car_colour, sizeof(e->car_colour), s->car_colour);
     keep_text(e->clothing, sizeof(e->clothing), s->clothing);

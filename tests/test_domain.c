@@ -11,6 +11,7 @@
 #include "panic.h"
 #include "safestop.h"
 #include "test.h"
+#include "threat.h"
 
 static const hg_timing_t *cfg(void)
 {
@@ -288,6 +289,56 @@ static void test_queue_full_of_critical_keeps_the_first(void)
     CHECK(!hg_alertq_push(&q, &loc)); /* never evicts a safety alert */
 }
 
+/* ---- threat: no single clue decides --------------------------------------- */
+
+static hg_sensors_t street(uint8_t masked, uint8_t armed)
+{
+    hg_sensors_t s;
+    memset(&s, 0, sizeof(s));
+    s.outside_masked = masked;
+    s.outside_armed = armed;
+    return s;
+}
+
+static void test_one_clue_is_never_enough(void)
+{
+    hg_sensors_t s = street(0, 0);
+    CHECK_EQ(hg_threat_vision_clues(true, &s), HG_CLUE_BOXIN);
+    CHECK(!hg_threat_possible(hg_threat_vision_clues(true, &s)));
+    s = street(2, 0);
+    CHECK(!hg_threat_possible(hg_threat_vision_clues(false, &s)));
+    s = street(0, 1);
+    CHECK(!hg_threat_possible(hg_threat_vision_clues(false, &s)));
+}
+
+static void test_clues_together_mean_possible_hijack(void)
+{
+    hg_sensors_t s = street(2, 0);
+    CHECK(hg_threat_possible(hg_threat_vision_clues(true, &s)));  /* box-in + balaclavas */
+    s = street(2, 1);
+    CHECK(hg_threat_possible(hg_threat_vision_clues(false, &s))); /* balaclavas + gun   */
+    s = street(0, 1);
+    CHECK(hg_threat_possible(hg_threat_vision_clues(true, &s)));  /* box-in + gun       */
+    s = street(2, 1);
+    CHECK_EQ(hg_threat_vision_clues(true, &s),
+             HG_CLUE_BOXIN | HG_CLUE_MASKED | HG_CLUE_WEAPON);
+}
+
+static void test_other_clues_do_not_count_as_vision(void)
+{
+    /* Weight, panic and a wrong thumb are clues too, but only what the
+     * cameras saw decides "possible hijacking in progress". */
+    CHECK(!hg_threat_possible(HG_CLUE_BOXIN | HG_CLUE_NEW_WEIGHT));
+    CHECK(!hg_threat_possible(HG_CLUE_PANIC | HG_CLUE_WRONG_THUMB));
+}
+
+static void test_clue_names_for_the_report(void)
+{
+    CHECK(strcmp(hg_clue_name(HG_CLUE_WEAPON), "weapon seen") == 0);
+    CHECK(strcmp(hg_clue_name(HG_CLUE_WRONG_THUMB), "wrong fingerprint") == 0);
+    CHECK(hg_clue_name(0) == NULL);
+}
+
 static void test_timing_lookup(void)
 {
     CHECK(hg_timing_by_name("demo") == &HG_TIMING_DEMO);
@@ -315,5 +366,9 @@ void suite_domain(void)
     RUN(test_queue_is_fifo);
     RUN(test_queue_drops_locations_before_safety_alerts);
     RUN(test_queue_full_of_critical_keeps_the_first);
+    RUN(test_one_clue_is_never_enough);
+    RUN(test_clues_together_mean_possible_hijack);
+    RUN(test_other_clues_do_not_count_as_vision);
+    RUN(test_clue_names_for_the_report);
     RUN(test_timing_lookup);
 }

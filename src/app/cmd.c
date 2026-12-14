@@ -272,8 +272,9 @@ static int parse_outside(const tokens_t *t, hg_cmd_t *c, char *err, size_t el)
     c->kind = HG_CMD_OUTSIDE;
     if (!parse_int(t->words[1], 0, 9, &c->a) ||
         !parse_int(t->words[2], 0, 9, &c->b) ||
-        !parse_int(t->words[3], 0, 9, &c->c)) {
-        return fail(err, el, "outside <people> <faces> <masked>, each 0..9");
+        !parse_int(t->words[3], 0, 9, &c->c) ||
+        (t->count == 5 && !parse_int(t->words[4], 0, 9, &c->d))) {
+        return fail(err, el, "outside <people> <faces> <masked> [armed], each 0..9");
     }
     return 0;
 }
@@ -345,6 +346,11 @@ int hg_cmd_parse(const char *line, hg_cmd_t *out, char *err, size_t err_len)
             return parse_outside(&t, out, err, err_len);
         }
         return fail(err, err_len, "unknown command");
+    case 5:
+        if (is(t.words[0], "outside")) {
+            return parse_outside(&t, out, err, err_len);
+        }
+        return fail(err, err_len, "unknown command");
     default:
         return fail(err, err_len, "empty or malformed command");
     }
@@ -397,7 +403,7 @@ int hg_cmd_format(const hg_cmd_t *c, char *buf, size_t len)
     case HG_CMD_CAPTION:
         return snprintf(buf, len, "caption %s", c->text);
     case HG_CMD_OUTSIDE:
-        return snprintf(buf, len, "outside %d %d %d", c->a, c->b, c->c);
+        return snprintf(buf, len, "outside %d %d %d %d", c->a, c->b, c->c, c->d);
     case HG_CMD_GETAWAY:
         return snprintf(buf, len, "getaway %s %s", c->text, c->text2);
     case HG_CMD_CLOTHING:

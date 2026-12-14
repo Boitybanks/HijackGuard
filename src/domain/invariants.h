@@ -28,7 +28,8 @@ typedef enum {
     HG_INV_POKER_FACE,            /* screen never reveals suspicion        */
     HG_INV_OWNER_OVERRIDE,        /* the owner's thumb always wins         */
     HG_INV_NO_AUTO_START,         /* the engine only starts on a touch     */
-    HG_INV_PRE_ALERT_IMMEDIATE,   /* box-in = PRE_ALERT in the same tick   */
+    HG_INV_PRE_ALERT_IMMEDIATE,   /* 2+ clues = PRE_ALERT in the same    */
+                                  /* tick, and never on one clue alone   */
     HG_INV_EVIDENCE_FIRST,        /* evidence pack goes out before a stop  */
     HG_INV_COUNT_PLUS_ONE
 } hg_inv_id_t;
@@ -42,6 +43,9 @@ typedef struct {
     bool      panic_down;
     uint64_t  panic_down_at;
     bool      sprayed_this_hold;
+    bool      boxin_seen;       /* a box-in warning was given...       */
+    uint64_t  boxin_seen_at;    /* ...at this time                     */
+    bool      threat_prev;      /* 2+ clues together on the last tick  */
     uint32_t  violations;
     uint32_t  per_rule[HG_INV_COUNT + 1];
 } hg_monitor_t;

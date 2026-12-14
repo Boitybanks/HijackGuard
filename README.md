@@ -56,9 +56,10 @@ HijackGuard's answer: **let him leave, then stop the car somewhere else.**
 
 | Layer | When it acts | What it does |
 |---|---|---|
-| **1. See it** | Car stopped at a gate or traffic light | AI on the car's existing 360° cameras spots a box-in (a vehicle stops tight behind and people get **out** of it), tailgating, masks and weapons. It warns the driver, starts recording and sends a silent pre-alert. |
+| **1. See it** | Car stopped at a gate or traffic light | AI on the car's existing 360° cameras watches for clues: a box-in (a vehicle stops tight behind and people get **out** of it), balaclavas and weapons. **No single clue decides.** One alone only warns the driver and starts recording. Two or more together mean *possible hijacking in progress*: a silent pre-alert goes to the tracker, insurer, contacts and police, with the reasons why. |
 | **2. Report it** | Driver presses the hidden panic button | Silently sends location and photos to emergency contacts, the tracker company and the insurer. No siren while the driver is still near the car. A deliberate 2-second hold fires a (simulated) pepper spray by the passenger window. |
-| **3. Stop it** | A new person sits in the driver's seat | The car wants a registered thumb. No match: it lets the hijacker drive away from the owner, gathers evidence, then slows the car gently to a stop, unlocks the doors and announces that the car has been reported hijacked. This layer works even if the owner never touches anything. |
+| **3. Stop it** | A new person sits in the driver's seat | Every new driver gets the same routine *"Touch to continue"*, so the check gives nothing away. A different weight is only a clue (after a drag-out there may be four men in the car). A wrong fingerprint, on top of the clues, confirms the hijack. The car lets the hijacker drive away from the owner, records faces and voices, then slows gently to a stop far away, unlocks the doors and announces that the car has been reported hijacked. This layer works even if the owner never touches anything. |
+| **4. Report it all** | The car has stopped | A signed incident report (why the car knew, the timeline, faces, voices, getaway car, route) goes to the owner, the insurer and the tracker by **WhatsApp and email**. The owner takes it to the police to open a case. |
 
 If the owner or a child might still be inside, the car **never stops**. It only
 tracks silently.
@@ -68,20 +69,25 @@ tracks silently.
 The hero scenario (`scenarios/01_driveway_hijack.scn`), in plain words:
 
 1. Thandi drives home and slows down at her gate.
-2. A car stops tight behind her and two men get out. **Layer 1** sees the
-   box-in: a chime warns her, recording starts and a silent pre-alert goes out.
-3. She presses the hidden panic button. **Layer 2** sends the alert at once.
+2. A car stops tight behind her. **Layer 1** sees the box-in: one clue, so it
+   only warns her and starts recording.
+3. Two men get out in balaclavas, one with a gun. Three clues together:
+   *possible hijacking in progress*. A silent pre-alert goes out with the
+   reasons: boxed in, balaclavas, weapon seen.
+4. She presses the hidden panic button. **Layer 2** sends the alert at once.
    No siren.
-4. They pull her out. A hijacker (92 kg, not her 68 kg) sits down and touches
-   the start button with an unknown thumb.
-5. The screen says *"Have a safe trip"*. **It is lying.** Asking him for a
-   thumb would only warn him.
-6. He drives off. HijackGuard waits until he is far from Thandi and the
-   evidence pack (faces, plate, clothing, cabin audio) has been sent.
-7. The screen shows *"Engine fault. Vehicle will stop."* The speed cap falls
+5. They drag her out. A man (92 kg, not her 68 kg) sits down. The screen says
+   *"Touch to continue"*, as it does for every new driver.
+6. His fingerprint is wrong. **Hijack confirmed**, and everyone is told why.
+   The screen says *"Driver confirmed"*. **It is lying.**
+7. He drives off. HijackGuard waits until he is far from Thandi and the
+   evidence pack (faces, voices, plate, clothing) has been sent.
+8. The screen shows *"Engine fault. Vehicle will stop."* The speed cap falls
    gently. He pulls over thinking the car broke down.
-8. Below 5 km/h for one second, the car is **immobilised**: doors unlocked,
+9. Below 5 km/h for one second, the car is **immobilised**: doors unlocked,
    hazards and horn on, *"This vehicle has been reported hijacked."*
+10. The signed incident report goes to Thandi, her insurer and her tracker by
+    WhatsApp and email. She takes it to the police.
 
 Thandi was never near the car when it stopped.
 
@@ -105,7 +111,7 @@ Every scenario must finish with **zero** violations.
 | `POKER_FACE` | The screen never tells a hijacker he is suspected |
 | `OWNER_OVERRIDE` | The owner's thumb always wins |
 | `NO_AUTO_START` | The engine only starts on a touch |
-| `PRE_ALERT_IMMEDIATE` | A box-in raises a pre-alert in the same tick |
+| `PRE_ALERT_IMMEDIATE` | Two or more clues together raise a pre-alert in the same tick, and one clue alone never does |
 | `EVIDENCE_FIRST` | The evidence pack is sent before the car is slowed |
 
 HijackGuard **never touches the brakes or the steering**. It only lowers a
@@ -202,7 +208,7 @@ the decision rules and the timing tables.
 | Decision core in C (guard, box-in, panic, occupancy, safe stop, evidence, alert queue, geo) | ✅ Done |
 | Independent safety monitor (14 rules, every tick) | ✅ Done |
 | Vehicle simulator + scenario player | ✅ Done |
-| 10 hijack scenarios with expectations | ✅ All passing |
+| 13 hijack scenarios with expectations | ✅ All passing |
 | Unit tests | ✅ 17 tests passing |
 | AddressSanitizer + UBSan run | ✅ Clean |
 | Shared live runtime (`src/app/runtime.c`) | ✅ Done |
@@ -466,7 +472,7 @@ rejected** (`src/app/cmd.c`).
 | `gps <on\|off>` | `off` = GPS jammer |
 | `boxin <gap_m> <rear_stopped 0\|1> <people_out 0..9>` | What the rear camera sees |
 | `boxin clear` | Nothing behind any more |
-| `outside <people> <faces> <masked>` | What the vision AI has seen outside |
+| `outside <people> <faces> <masked> [armed]` | What the vision AI has seen outside (armed = people with a visible weapon) |
 | `getaway <PLATE> <colour>` | The getaway car |
 | `clothing <text>` | What the hijackers wear |
 | `camera <covered\|clear>` | Cabin camera lens |
@@ -503,7 +509,7 @@ are the protocol.
 
 | # | Story | What it proves |
 |---|---|---|
-| 01 | Driveway hijack (hero) | Box-in, panic, stranger drives off, evidence first, gentle stop far away |
+| 01 | Driveway hijack (hero) | Clues add up, panic, routine fingerprint check fails, evidence first, gentle stop far away, incident report |
 | 02 | Owner opens the gate | No false alarm when the owner hops out and back in |
 | 03 | Owner taken along, then released | Never stops with the owner inside; distance measured from where they were let out |
 | 04 | Forced start with the duress finger | Looks normal, alerts silently, never stops |
@@ -513,6 +519,9 @@ are the protocol.
 | 08 | Child in the back seat | Never stops with a child inside |
 | 09 | Deliberate 2 s hold | Spray only on a deliberate hold, never a short press |
 | 10 | Fingerprint start and guest passes | Strangers and expired guests can't start the car |
+| 11 | Box-in alone | One clue only warns and records: no alarm |
+| 12 | Clues add up, then the owner escapes | Box-in + balaclavas + gun = silent pre-alert; stands down when she drives off |
+| 13 | Panic, then the hijacker never touches | Ignoring "Touch to continue" after the clues is a confirmed hijack |
 
 ## Writing a scenario
 

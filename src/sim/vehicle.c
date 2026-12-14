@@ -147,6 +147,7 @@ void hg_vehicle_sense(const hg_vehicle_t *v, hg_sensors_t *s)
     s->outside_people = v->outside_people;
     s->outside_faces = v->outside_faces;
     s->outside_masked = v->outside_masked;
+    s->outside_armed = v->outside_armed;
     memcpy(s->plate, v->plate, sizeof(s->plate));
     memcpy(s->car_colour, v->car_colour, sizeof(s->car_colour));
     memcpy(s->clothing, v->clothing, sizeof(s->clothing));

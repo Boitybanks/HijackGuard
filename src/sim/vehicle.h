@@ -28,6 +28,7 @@ typedef struct {
     uint8_t  outside_people;
     uint8_t  outside_faces;
     uint8_t  outside_masked;
+    uint8_t  outside_armed;
     char     plate[HG_PLATE_MAX];
     char     car_colour[HG_COLOUR_MAX];
     char     clothing[HG_CLOTHING_MAX];

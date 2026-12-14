@@ -1,0 +1,22 @@
+# One clue is never enough. A car stops close behind Thandi at her gate
+# and a man gets out, but nobody wears a balaclava and nobody is armed.
+# HijackGuard warns her and records quietly. It does not raise an alarm.
+title Box-in alone: warn, no alarm
+timing demo
+end 40
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 30
+8.0  drive 0
+10.0 caption A car stops close behind. One man gets out. No masks, no weapons.
+10.0 boxin 1.5 1 1
+10.0 outside 1 1 0 0
+13.0 caption One clue alone: HijackGuard warns Thandi and records. No alarm.
+17.0 boxin clear
+17.0 drive 40
+
+expect never_alert PRE_ALERT
+expect never_alert HIJACK_CONFIRMED
+expect never_mode SUSPECT
+expect end_mode NORMAL

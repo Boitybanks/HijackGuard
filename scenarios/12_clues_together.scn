@@ -1,0 +1,23 @@
+# Clues together. Box-in, balaclavas and a gun at the gate add up to
+# "possible hijacking in progress": a silent pre-alert goes out with the
+# reasons. Thandi gets away before anyone reaches her, so it stands down.
+title Clues add up, then Thandi escapes
+timing demo
+end 40
+
+0.0  seat driver on
+1.0  thumb owner
+1.5  drive 30
+8.0  drive 0
+10.0 caption A car boxes Thandi in. Two men in balaclavas get out. One is armed.
+10.0 boxin 1.5 1 2
+10.0 outside 2 2 2 1
+14.0 caption Three clues together: a silent pre-alert, with the reasons.
+17.0 caption Thandi drives off before they reach her. Stand down.
+17.0 boxin clear
+17.0 drive 40
+
+expect ever_alert PRE_ALERT
+expect ever_alert STAND_DOWN
+expect never_alert HIJACK_CONFIRMED
+expect end_mode NORMAL

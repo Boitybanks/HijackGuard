@@ -33,7 +33,7 @@ REPLAY     := $(BUILD)/hg_replay
 HOSTD      := $(BUILD)/hg_hostd
 SCENARIOS  := $(sort $(wildcard scenarios/*.scn))
 
-.PHONY: all host-test test replay sanitize coverage demo-json dashboard qnx clean \
+.PHONY: all host-test test replay recorder-test sanitize coverage demo-json dashboard qnx clean \
         print-%
 
 all: $(REPLAY) $(TEST_BIN) $(HOSTD)
@@ -60,7 +60,10 @@ test: $(TEST_BIN)
 replay: $(REPLAY)
 	$(REPLAY) --quiet $(SCENARIOS)
 
-host-test: test replay
+host-test: test replay recorder-test
+
+recorder-test:
+	python3 tests/test_recorder.py
 
 sanitize:
 	$(MAKE) BUILD=build/asan OPT="-O1 -g -fsanitize=address,undefined \

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "json_out.h"
+#include "threat.h"
 
 typedef struct {
     char  *buf;
@@ -87,6 +88,22 @@ static void jw_dests(jw_t *w, uint8_t dest)
     jw_printf(w, "]");
 }
 
+/* "why":["boxed in at the gate","balaclavas",...]: the reasons behind an alert. */
+static void jw_why(jw_t *w, uint8_t clues)
+{
+    jw_printf(w, ",\"why\":[");
+    bool first = true;
+    for (unsigned i = 0; i < HG_CLUE_COUNT; i++) {
+        const char *name = hg_clue_name((uint8_t)(1u << i));
+        if ((clues & (1u << i)) && name != NULL) {
+            jw_printf(w, first ? "" : ",");
+            jw_str(w, name);
+            first = false;
+        }
+    }
+    jw_printf(w, "]");
+}
+
 int hg_json_hello(char *buf, size_t len, const char *source,
                   const char *platform, const char *timing)
 {
@@ -157,9 +174,10 @@ static void state_guard(jw_t *w, const hg_world_t *wd)
 static void evidence_obj(jw_t *w, const hg_evidence_t *e)
 {
     jw_printf(w, ",\"evidence\":{\"outside_people\":%u,\"outside_faces\":%u,"
-              "\"masked\":%u,\"cabin_faces\":%u,\"cabin_people\":%u,"
+              "\"masked\":%u,\"armed\":%u,\"cabin_faces\":%u,\"cabin_people\":%u,"
               "\"audio_s\":%u", (unsigned)e->outside_people,
               (unsigned)e->outside_faces, (unsigned)e->outside_masked,
+              (unsigned)e->outside_armed,
               (unsigned)e->cabin_faces, (unsigned)e->cabin_people,
               (unsigned)(e->audio_ms / 1000u));
     jw_printf(w, ",\"plate\":");
@@ -260,8 +278,15 @@ int hg_json_alert(char *buf, size_t len, const hg_world_t *wd,
                   a->alert.lon);
     }
     hg_alert_kind_t k = a->alert.kind;
+    if (a->alert.clues != 0) {
+        jw_why(&w, a->alert.clues);
+    }
+    if (k == HG_ALERT_INCIDENT_REPORT) {
+        jw_printf(&w, ",\"channels\":[\"WhatsApp\",\"email\"]");
+    }
     if (k == HG_ALERT_PRE_ALERT || k == HG_ALERT_HIJACK_CONFIRMED ||
-        k == HG_ALERT_EVIDENCE_PACK || k == HG_ALERT_STOPPED) {
+        k == HG_ALERT_EVIDENCE_PACK || k == HG_ALERT_STOPPED ||
+        k == HG_ALERT_INCIDENT_REPORT) {
         evidence_obj(&w, &wd->guard.evidence);
     }
     return jw_end(&w);

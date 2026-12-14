@@ -61,7 +61,9 @@ typedef struct {
     hg_safestop_t  ss;
     hg_evidence_t  evidence;
 
-    bool           armed;           /* box-in trap set, owner not yet gone  */
+    bool           armed;           /* possible hijack: trap set            */
+    uint8_t        clues;           /* HG_CLUE_* seen in this episode: WHY  */
+    bool           threat_reported; /* the pre-alert for these clues is out */
     uint64_t       armed_at;
     bool           duress;          /* sticky until the owner's own thumb   */
     bool           definite;        /* this hijack is certain, not a hunch  */

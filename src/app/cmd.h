@@ -45,6 +45,7 @@ typedef struct {
     int           a;      /* thumb, seat index, or people count     */
     int           b;      /* faces (outside)                        */
     int           c;      /* masked (outside)                       */
+    int           d;      /* armed (outside)                        */
     int           on;     /* on/off, open/closed, down/up, ok/bad   */
     float         f;      /* drive speed, box-in gap or weight (kg) */
     char          text[HG_CMD_TEXT_MAX]; /* scenario/timing/caption */

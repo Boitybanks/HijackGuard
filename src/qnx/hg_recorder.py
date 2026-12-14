@@ -10,6 +10,10 @@ says through hg_gateway, and I do three quiet jobs:
      every mode change and the best evidence seen so far.
   3. I write the important moments to slogger2, QNX's system log, so
      anyone with `slog2info` can watch the hijack unfold.
+  4. When the car has stopped, I write the full incident report: why the
+     car knew, the timeline, the evidence and every signed alert. It goes
+     to the owner, the insurer and the tracker by WhatsApp and email, and
+     the owner takes it to the police to open a case.
 
 I am not on the safety path. If I crash, or someone kills me, the C guard
 keeps going and the car still stops safely. QNX keeps us in separate
@@ -17,6 +21,7 @@ processes, so my bad day can never become the owner's bad day.
 
     python3 hg_recorder.py                     run beside hg_gateway
     python3 hg_recorder.py --verify            check every stored signature
+    python3 hg_recorder.py --report            print the latest incident report
     python3 hg_recorder.py --gateway HOST:PORT --data DIR --port 7071
 
 The dashboard bridge connects to my port (7071) to show signatures, the
@@ -168,6 +173,16 @@ class Store:
                         (m.get("t"), m.get("ev"), detail, time.time()))
         self.db.commit()
 
+    def alerts(self):
+        return [{"kind": k, "raised": t, "to": (to or "").split(","), "sig": sig}
+                for k, t, to, sig in self.db.execute(
+                    "SELECT kind, car_t, recipients, sig FROM alerts"
+                    " WHERE kind != 'LOCATION' ORDER BY id")]
+
+    def timeline(self):
+        return [{"t": t, "what": d} for t, d in self.db.execute(
+            "SELECT car_t, detail FROM events ORDER BY id")]
+
     def add_evidence(self, state):
         e = state.get("evidence") or {}
         self.db.execute(
@@ -227,6 +242,7 @@ class Announcer:
 class Recorder:
     def __init__(self, args):
         os.makedirs(args.data, exist_ok=True)
+        self.data = args.data
         self.key = load_key(args.data)
         self.store = Store(args.data)
         self.slog = Slog2()
@@ -245,7 +261,7 @@ class Recorder:
     def on_alert(self, m):
         # I keep only the facts of the alert, then seal them.
         fact = {k: m[k] for k in ("raised", "kind", "sev", "text", "to", "lat", "lon",
-                                  "evidence") if k in m}
+                                  "why", "channels", "evidence") if k in m}
         payload = canonical(fact)
         sig = sign(self.key, payload)
         self.store.add_alert(m, payload, sig)
@@ -258,6 +274,39 @@ class Recorder:
         self.out.say({"t": m.get("t", 0), "ev": "signed", "kind": m.get("kind"),
                       "raised": m.get("raised"), "sig": sig, "alg": "HMAC-SHA256",
                       "key_id": self.key_id, "rows": self.store.rows()})
+        if m.get("kind") == "INCIDENT_REPORT":
+            self.write_report(m)
+
+    def write_report(self, m):
+        """The car has stopped: I put the whole story in one sealed report."""
+        folder = os.path.join(self.data, "reports")
+        os.makedirs(folder, exist_ok=True)
+        n = len([f for f in os.listdir(folder) if f.endswith(".json")]) + 1
+        report = {
+            "case": f"HG-{self.key_id}-{n:04d}",
+            "car_t": m.get("raised"),
+            "why": m.get("why", []),
+            "where": {"lat": m.get("lat"), "lon": m.get("lon")},
+            "evidence": m.get("evidence", {}),
+            "timeline": self.store.timeline(),
+            "alerts": self.store.alerts(),
+            "sent_to": m.get("to", []),
+            "channels": m.get("channels", []),
+            "key_id": self.key_id,
+            "alg": "HMAC-SHA256",
+        }
+        report["sig"] = sign(self.key, canonical(report))
+        base = os.path.join(folder, f"incident-{n:04d}")
+        with open(base + ".json", "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=1)
+        with open(base + ".txt", "w", encoding="utf-8") as f:
+            f.write(message(report))
+        self.slog.log(Slog2.CRITICAL, f"INCIDENT REPORT {report['case']} -> "
+                                      f"{','.join(report['sent_to'])} by "
+                                      f"{' and '.join(report['channels'])}")
+        self.out.say({"t": m.get("t", 0), "ev": "report", "case": report["case"],
+                      "why": report["why"], "channels": report["channels"],
+                      "sent_to": report["sent_to"], "sig": report["sig"]})
 
     def on_mode(self, m):
         detail = f"{m.get('from')} -> {m.get('to')} ({m.get('reason')})"
@@ -319,6 +368,54 @@ class Recorder:
             time.sleep(2)
 
 
+# ---- the report the owner reads -------------------------------------------
+
+def message(r):
+    """The WhatsApp/email text: short, plain, and enough for a police case."""
+    e = r.get("evidence", {})
+    where = r.get("where", {})
+    lines = [
+        f"HijackGuard incident report {r['case']}",
+        "",
+        "Your car was hijacked. It has been stopped safely, far from you, "
+        "and immobilised. The doors are unlocked.",
+    ]
+    if where.get("lat") is not None:
+        lines.append(f"Where it stopped: https://maps.google.com/?q={where['lat']},{where['lon']}")
+    lines += [
+        "",
+        "Why the car knew: " + ", ".join(r.get("why", [])) + ".",
+        "",
+        "Evidence: "
+        f"{e.get('outside_faces', 0)} face(s) outside, {e.get('masked', 0)} in balaclavas, "
+        f"{e.get('armed', 0)} armed; {e.get('cabin_faces', 0)} face images in the cabin; "
+        f"{e.get('audio_s', 0)} s of cabin audio; getaway car "
+        f"{(e.get('plate') or 'not read')} {e.get('car_colour') or ''}".rstrip() + "; "
+        f"clothing: {e.get('clothing') or 'not seen'}.",
+        "",
+        "Timeline:",
+    ]
+    lines += [f"  {t['t']:>6}s  {t['what']}" for t in r.get("timeline", []) if t.get("t") is not None]
+    lines += [
+        "",
+        f"Sent to you, your insurer and your tracker by {' and '.join(r.get('channels', []))}.",
+        f"Every alert in this report is signed ({r['alg']}, key {r['key_id']}).",
+        "Take this report to the police to open a case.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def latest_report(data_dir):
+    folder = os.path.join(data_dir, "reports")
+    names = sorted(f for f in os.listdir(folder) if f.endswith(".txt")) if os.path.isdir(folder) else []
+    if not names:
+        print("No incident report yet.")
+        return 1
+    with open(os.path.join(folder, names[-1]), encoding="utf-8") as f:
+        print(f.read(), end="")
+    return 0
+
+
 # ---- checking the locker -------------------------------------------------
 
 def verify(data_dir):
@@ -343,9 +440,12 @@ def main():
     ap.add_argument("--data", default=DEFAULT_DATA)
     ap.add_argument("--port", type=int, default=7071)
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--report", action="store_true", help="print the latest incident report")
     args = ap.parse_args()
     if args.verify:
         sys.exit(verify(args.data))
+    if args.report:
+        sys.exit(latest_report(args.data))
     try:
         Recorder(args).run()
     except KeyboardInterrupt:

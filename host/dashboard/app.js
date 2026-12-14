@@ -288,6 +288,7 @@ function renderEvidence(e, ok) {
   const rows = [
     ["Faces outside", `${e.outside_faces} of ${e.outside_people}`],
     ["Wearing masks", e.masked],
+    ["Weapons seen", e.armed ?? 0],
     ["Faces in cabin", e.cabin_faces],
     ["Cabin audio", `${e.audio_s} s`],
     ["Getaway car", e.plate ? `${e.plate} ${e.car_colour || ""}`.trim() : "not read yet"],
@@ -391,7 +392,14 @@ function addAlert(a) {
   k.append(el("span", "", a.kind.replaceAll("_", " ")), el("span", "st " + a.status, a.status));
   const dests = el("div", "dests");
   (a.to || []).forEach((d) => dests.appendChild(el("span", "", DEST[d] || d)));
+  (a.channels || []).forEach((c) => dests.appendChild(el("span", "chan", c)));
   li.append(k, el("div", "tx", `${a.raised.toFixed(1)}s · ${a.text}`), dests);
+  if (a.why && a.why.length) {
+    const why = el("div", "why");
+    why.appendChild(el("span", "lbl", "Why:"));
+    a.why.forEach((w) => why.appendChild(el("span", "", w)));
+    li.appendChild(why);
+  }
   const key = `${a.kind}@${Number(a.raised).toFixed(2)}`;
   st.alertRows.set(key, li);
   if (st.sigs.has(key)) { stampSignature(li, st.sigs.get(key)); st.sigs.delete(key); }
@@ -486,6 +494,12 @@ function handle(m) {
     case "stored":
       setRecorderFacts({ rows: m.rows });
       break;
+    case "report": {
+      const to = (m.sent_to || []).map((d) => DEST[d] || d).join(", ");
+      logLine(m.t || 0, [el("b", "", `Incident report ${m.case}`),
+        document.createTextNode(` · signed, sent to ${to} by ${(m.channels || []).join(" and ")}`)]);
+      break;
+    }
     default:
       if (m.ev && m.t !== undefined) logLine(m.t, [el("b", "", m.ev.replaceAll("_", " "))]);
   }

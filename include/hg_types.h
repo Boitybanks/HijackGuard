@@ -100,6 +100,7 @@ typedef enum {
     HG_ALERT_ALL_CLEAR,         /* owner's thumb ended the alarm            */
     HG_ALERT_STAND_DOWN,        /* owner drove off the box-in: false alarm  */
     HG_ALERT_START_REFUSED,
+    HG_ALERT_INCIDENT_REPORT,   /* full report after the stop: WhatsApp + email */
     HG_ALERT_COUNT
 } hg_alert_kind_t;
 
@@ -157,6 +158,7 @@ typedef struct {
     hg_severity_t   sev;
     hg_announce_t   announce;
     hg_thumb_t      thumb;
+    uint8_t         clues;   /* HG_CLUE_* behind an alert: the WHY */
 } hg_event_t;
 
 /* ---- String tables (src/domain/names.c) --------------------------------- */

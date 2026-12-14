@@ -19,6 +19,7 @@ typedef struct {
     double          lat;
     double          lon;
     bool            gps_valid;
+    uint8_t         clues;    /* why it was raised (HG_CLUE_*) */
 } hg_alert_t;
 
 typedef struct {

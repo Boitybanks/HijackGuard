@@ -41,6 +41,7 @@ typedef struct {
     uint8_t  outside_people;
     uint8_t  outside_faces;            /* clear face images captured       */
     uint8_t  outside_masked;           /* people wearing balaclavas        */
+    uint8_t  outside_armed;            /* people with a visible weapon     */
     char     plate[HG_PLATE_MAX];      /* getaway car plate, "" = unread   */
     char     car_colour[HG_COLOUR_MAX];
     char     clothing[HG_CLOTHING_MAX];

@@ -4,7 +4,11 @@
  * Every 50 ms I look at the car and decide: who is in charge of it right
  * now, and is it safe to do anything about it? My promises are in
  * BUILD_BRIEF section 14 and are re-checked every tick by invariants.c:
- *   - I act on a box-in at once: silent pre-alert, recording, trap armed.
+ *   - No single clue decides. A box-in, balaclavas and a weapon: two or
+ *     more together are "possible hijacking in progress" (silent
+ *     pre-alert, recording, trap armed). One alone only warns and records.
+ *   - Every new driver gets the same routine "Touch to continue". A wrong
+ *     fingerprint on top of the clues confirms the hijack.
  *   - I never stop a car while its owner or family might be inside.
  *   - I never act until the car is far from where the owner was left,
  *     and I gather evidence and send it BEFORE I slow the car.
@@ -15,6 +19,7 @@
 #include <string.h>
 
 #include "guard.h"
+#include "threat.h"
 
 #define DEST_RESPONDERS (HG_DEST_CONTACTS | HG_DEST_TRACKER | \
                          HG_DEST_INSURER | HG_DEST_POLICE)
@@ -52,6 +57,7 @@ static void emit_alert(hg_guard_t *g, hg_outputs_t *out, hg_alert_kind_t kind,
     ev.alert = kind;
     ev.sev = sev;
     ev.dest = dest;
+    ev.clues = g->clues;
     emit(out, ev);
     if (kind != HG_ALERT_START_REFUSED && kind != HG_ALERT_ALL_CLEAR &&
         kind != HG_ALERT_STAND_DOWN) {
@@ -156,6 +162,7 @@ static void become_verified(hg_guard_t *g, hg_mode_t to, hg_reason_t why,
                             uint64_t now, hg_outputs_t *out)
 {
     hg_occ_mark_verified(&g->occ);
+    g->clues = 0;
     g->driver_left = false;
     g->owner_spot.set = false;
     g->covert_prompt = false;
@@ -260,6 +267,10 @@ static void immobilise(hg_guard_t *g, hg_reason_t why, uint64_t now,
     emit_simple(out, HG_EV_PHOTO);
     emit_alert(g, out, HG_ALERT_STOPPED, HG_SEV_CRITICAL, DEST_RESPONDERS);
     emit_announce(out, HG_ANNOUNCE_POLICE_COMING);
+    /* The whole story, for the victim to take to the police and for the
+     * insurer and tracker: sent by WhatsApp and email. */
+    emit_alert(g, out, HG_ALERT_INCIDENT_REPORT, HG_SEV_INFO,
+               HG_DEST_OWNER_APP | HG_DEST_INSURER | HG_DEST_TRACKER);
 }
 
 /* Evidence first: the full pack goes out, THEN the car slows down. */
@@ -352,6 +363,7 @@ static void thumb_normal(hg_guard_t *g, const hg_sensors_t *s, hg_thumb_t t,
         flash(g, HG_SCREEN_CONFIRMED, now);
     } else if (is_stranger(t)) {
         flash(g, HG_SCREEN_CONFIRMED, now); /* poker face */
+        g->clues |= HG_CLUE_WRONG_THUMB;
         enter_suspect(g, s, HG_REASON_UNKNOWN_THUMB, false, now, out);
     }
 }
@@ -367,6 +379,7 @@ static void thumb_check_touch(hg_guard_t *g, const hg_sensors_t *s,
     } else if (is_stranger(t)) {
         /* The definite trigger: a stranger touched start. Look normal. */
         flash(g, HG_SCREEN_CONFIRMED, now);
+        g->clues |= HG_CLUE_WRONG_THUMB;
         enter_suspect(g, s, HG_REASON_UNKNOWN_THUMB, false, now, out);
     }
 }
@@ -392,6 +405,7 @@ static void thumb_hijack(hg_guard_t *g, const hg_sensors_t *s, hg_thumb_t t,
         return;
     }
     g->definite = true;     /* a wrong thumb removes all doubt */
+    g->clues |= HG_CLUE_WRONG_THUMB;
     g->covert_prompt = false;
     /* Never strand the hijacker near the owner (or with a hostage). */
     bool may_restart = (g->mode == HG_MODE_TRACK_ONLY) ||
@@ -458,8 +472,8 @@ static void on_backup_unlock(hg_guard_t *g, const hg_sensors_t *s,
 /* ---------------------------------------------------------------------- */
 
 /*
- * Layer 1 acts at once: warn the owner, record everything, tell the
- * responders silently (with the evidence so far), and arm the trap.
+ * A box-in on its own is one clue: warn the owner and start recording,
+ * quietly. Nobody outside is told yet.
  */
 static void on_boxin(hg_guard_t *g, const hg_sensors_t *s, uint64_t now,
                      hg_outputs_t *out)
@@ -470,11 +484,35 @@ static void on_boxin(hg_guard_t *g, const hg_sensors_t *s, uint64_t now,
     emit_simple(out, HG_EV_BOXIN_WARNING);
     emit_announce(out, HG_ANNOUNCE_THREAT_BEHIND);
     record_everything(g, out);
-    emit_alert(g, out, HG_ALERT_PRE_ALERT, HG_SEV_WARN, DEST_RESPONDERS);
-    if (g->mode == HG_MODE_NORMAL || g->mode == HG_MODE_CHECK_TOUCH) {
-        g->armed = true;
-        g->armed_at = now;
+}
+
+/*
+ * Clues together: a box-in, balaclavas, a weapon. Two or more at once is
+ * "possible hijacking in progress": a silent pre-alert with the reasons,
+ * everything recording, and the trap armed. The driver sees nothing new.
+ */
+static void on_threat(hg_guard_t *g, const hg_sensors_t *s, uint64_t now,
+                      hg_outputs_t *out)
+{
+    uint8_t vision = hg_threat_vision_clues(
+        hg_boxin_recent(&g->boxin, now, g->cfg), s);
+    g->clues |= vision; /* every clue seen joins the WHY, even a late one */
+    if (!hg_threat_possible(vision)) {
+        g->threat_reported = false;
+        return;
     }
+    if (g->threat_reported) {
+        return;
+    }
+    if (g->mode != HG_MODE_NORMAL && g->mode != HG_MODE_CHECK_TOUCH &&
+        g->mode != HG_MODE_PARKED) {
+        return; /* already in hijack mode: the clues just join the report */
+    }
+    g->threat_reported = true;
+    record_everything(g, out);
+    emit_alert(g, out, HG_ALERT_PRE_ALERT, HG_SEV_WARN, DEST_RESPONDERS);
+    g->armed = true;
+    g->armed_at = now;
 }
 
 /* The owner drove away from the box-in: false alarm, everyone stands down. */
@@ -524,19 +562,14 @@ static void on_driver_sat(hg_guard_t *g, const hg_sensors_t *s, uint64_t now,
     if (g->mode != HG_MODE_NORMAL && g->mode != HG_MODE_CHECK_TOUCH) {
         return;
     }
-    /* 92 kg in a seat the owner (68 kg) just left: not the owner. */
-    bool stranger_weight =
-        !hg_profile_matches(&g->profiles, s->seat_kg[HG_SEAT_DRIVER]);
-    if (stranger_weight && g->panic.latched) {
-        enter_suspect(g, s, HG_REASON_PANIC, true, now, out);
-    } else if (stranger_weight && armed_now(g, now)) {
-        /* The armed trap: no grace window. The screen still says
-         * "Touch to continue" but the report has already gone out. */
-        enter_suspect(g, s, HG_REASON_ARMED_TRAP, true, now, out);
-    } else {
-        g->verify_deadline = now + g->cfg->verify_window_ms;
-        set_mode(g, HG_MODE_CHECK_TOUCH, HG_REASON_SEAT_CHANGE, now, out);
+    /* A weight the car doesn't know is a clue, never a verdict: after a
+     * drag-out there may be four men in the car. Every new driver gets the
+     * same routine "Touch to continue", so the check gives nothing away. */
+    if (!hg_profile_matches(&g->profiles, s->seat_kg[HG_SEAT_DRIVER])) {
+        g->clues |= HG_CLUE_NEW_WEIGHT;
     }
+    g->verify_deadline = now + g->cfg->verify_window_ms;
+    set_mode(g, HG_MODE_CHECK_TOUCH, HG_REASON_SEAT_CHANGE, now, out);
 }
 
 static void on_seats(hg_guard_t *g, const hg_sensors_t *s, uint64_t now,
@@ -559,6 +592,7 @@ static void on_panic(hg_guard_t *g, const hg_sensors_t *s,
     hg_panic_result_t r = hg_panic_step(&g->panic, in->panic_down,
                                         in->panic_up, s, now, g->cfg);
     if (r.pressed) {
+        g->clues |= HG_CLUE_PANIC;
         emit_alert(g, out, HG_ALERT_PANIC, HG_SEV_CRITICAL,
                    HG_DEST_CONTACTS | HG_DEST_TRACKER | HG_DEST_POLICE);
         emit_simple(out, HG_EV_PHOTO);
@@ -606,7 +640,16 @@ static void progress_check_touch(hg_guard_t *g, const hg_sensors_t *s,
                                  uint64_t now, hg_outputs_t *out)
 {
     /* Only time out while someone is actually sitting there. */
-    if (hg_occ_driver_present(&g->occ) && now >= g->verify_deadline) {
+    if (!hg_occ_driver_present(&g->occ) || now < g->verify_deadline) {
+        return;
+    }
+    /* Ignoring the check after a panic press or a possible hijack is not
+     * forgetfulness: the hijack is confirmed. Otherwise it is a hunch. */
+    if (g->panic.latched) {
+        enter_suspect(g, s, HG_REASON_PANIC, true, now, out);
+    } else if (armed_now(g, now)) {
+        enter_suspect(g, s, HG_REASON_ARMED_TRAP, true, now, out);
+    } else {
         enter_suspect(g, s, HG_REASON_VERIFY_TIMEOUT, false, now, out);
     }
 }
@@ -888,7 +931,8 @@ void hg_guard_step(hg_guard_t *g, const hg_sensors_t *s, const hg_inputs_t *in,
     uint32_t dt = tick_dt(g, now_ms);
 
     on_panic(g, s, in, now_ms, out);      /* first: the alert never waits */
-    on_boxin(g, s, now_ms, out);          /* then: act on a box-in at once */
+    on_boxin(g, s, now_ms, out);          /* then: warn about a box-in    */
+    on_threat(g, s, now_ms, out);         /* clues together: pre-alert    */
     on_seats(g, s, now_ms, out);
     on_engine_off(g, s, now_ms, out);
     on_thumb(g, s, in->thumb, now_ms, out);

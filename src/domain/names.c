@@ -49,7 +49,7 @@ static const char *const SCREEN_TEXT[HG_SCREEN_COUNT] = {
 static const char *const ALERT_NAMES[HG_ALERT_COUNT] = {
     "PANIC", "PRE_ALERT", "UNVERIFIED_DRIVER", "HIJACK_CONFIRMED",
     "POSSIBLE_KIDNAP", "DURESS", "EVIDENCE_PACK", "STOPPING", "STOPPED",
-    "LOCATION", "ALL_CLEAR", "STAND_DOWN", "START_REFUSED",
+    "LOCATION", "ALL_CLEAR", "STAND_DOWN", "START_REFUSED", "INCIDENT_REPORT",
 };
 
 static const char *const ALERT_TEXT[HG_ALERT_COUNT] = {
@@ -66,6 +66,7 @@ static const char *const ALERT_TEXT[HG_ALERT_COUNT] = {
     "All clear: the owner is safe and in control.",
     "False alarm, owner safe. Please stand down.",
     "Someone tried to start the car with an unknown finger.",
+    "Full incident report: why, timeline, faces, voices, route. Sent by WhatsApp and email.",
 };
 
 static const char *const SEV_NAMES[HG_SEV_COUNT] = {

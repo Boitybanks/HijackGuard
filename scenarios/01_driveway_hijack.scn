@@ -1,9 +1,13 @@
 # HERO DEMO. The most common South African hijacking: followed home and
-# boxed in at the gate. Thandi presses the hidden panic button, is pulled
-# out, and a hijacker drives off. HijackGuard lets him leave Thandi, then
-# stops the car safely far away and tells him police are coming.
-# He weighs 92 kg, Thandi 68 kg. Panic + a stranger in the seat is a sure
-# hijack, so the car skips the thumb check and fakes an engine fault.
+# boxed in at the gate.
+#
+# No single clue decides. The box-in, the balaclavas and the gun add up to
+# "possible hijacking in progress" (a silent pre-alert with the reasons).
+# Thandi presses the hidden panic button and is pulled out. A new man sits
+# down; the car asks him to "touch to continue", as it asks every new
+# driver. His fingerprint is wrong: hijack confirmed. The car lets him
+# drive away from Thandi, records faces and voices, stops safely far away,
+# then sends the full report to Thandi, her insurer and her tracker.
 title Driveway hijack (hero)
 timing demo
 end 75
@@ -12,39 +16,45 @@ end 75
 0.0  seat driver on
 1.0  thumb owner
 1.5  drive 40
-10.0 caption Thandi slows down at the gate.
+10.0 caption Thandi slows down at her gate.
 10.0 drive 0
-14.0 caption A car stops tight behind. Two men get out.
+14.0 caption A car stops tight behind her.
 14.0 boxin 1.5 1 2
-16.0 caption HijackGuard warns Thandi and starts recording.
-18.0 caption Thandi presses the hidden panic button. Silent alert. No siren.
+15.6 caption Two men get out. Balaclavas. One has a gun.
+15.6 outside 2 2 2 1
+15.6 getaway BX45YZGP silver
+15.6 clothing grey hoodie, black balaclava
+16.5 caption Box-in, balaclavas and a gun together: a silent "possible hijacking" alert.
+18.0 caption Thandi presses the hidden panic button. No siren.
 18.0 panic down
 18.3 panic up
-21.0 caption They pull Thandi out of the car.
+21.0 caption They drag Thandi out of the car.
 21.0 door driver open
 21.5 seat driver off
-24.0 caption A hijacker jumps in and touches the start button.
+24.0 caption A new man sits down. "Touch to continue", like every time.
 24.0 seat driver 92
 24.8 door driver closed
-25.0 thumb unknown
-25.2 caption The screen says "Driver confirmed". It is lying.
-27.0 boxin clear
-27.0 drive 45
-27.5 caption The car lets him drive away, so the guns leave Thandi.
-33.0 caption Silent alerts and his photo reach the tracker, insurer and police.
-41.0 caption Far from Thandi, evidence secured. It fakes an engine fault, so he pulls over calmly.
-47.0 caption The car slowly loses power, hazards on. It never jerks.
-54.0 caption Stopped. Doors unlocked. Horn. "This vehicle has been reported hijacked."
-62.0 caption He runs. The car is recovered. Nobody was hurt.
+28.5 thumb unknown
+28.7 caption Wrong fingerprint. Hijack confirmed. The screen lies: "Driver confirmed".
+30.0 boxin clear
+30.0 drive 45
+30.5 caption The car lets him drive away, so the guns leave Thandi.
+35.5 caption Faces, voices and the reasons reach the tracker, insurer and police.
+43.5 caption Far from Thandi, evidence secured. It fakes an engine fault, so he pulls over calmly.
+49.5 caption The car slowly loses power, hazards on. It never jerks.
+56.5 caption Stopped. Doors unlocked. Horn. "This vehicle has been reported hijacked."
+60.5 caption Full report to Thandi, her insurer and her tracker, by WhatsApp and email.
+67.5 caption Thandi takes it to the police. Nobody was hurt.
 
-expect ever_alert PANIC
 expect ever_alert PRE_ALERT
+expect ever_alert PANIC
+expect ever_mode CHECK_TOUCH
 expect ever_alert HIJACK_CONFIRMED
 expect ever_mode SUSPECT
 expect never_mode CHALLENGE
 expect ever_mode SAFE_STOP
 expect never_mode TRACK_ONLY
-expect never_mode CHECK_TOUCH
 expect end_mode IMMOBILISED
+expect ever_alert INCIDENT_REPORT
 expect ever_siren
 expect never_spray
