@@ -1,6 +1,6 @@
 # HijackGuard demo video script
 
-About 2 minutes 50 seconds, about 400 spoken words. Read it at a calm pace:
+About 2 minutes 55 seconds, about 430 spoken words. Read it at a calm pace:
 short sentences, small pauses. Free tools only: Xbox Game Bar (Win + Alt + R)
 or OBS records the screen and your voice.
 
@@ -51,10 +51,11 @@ captions tell the story, so talk *over* them, a beat ahead.
 | When the screen shows... | Say |
 |---|---|
 | Thandi driving | Meet Thandi. She drives home to Soweto. Her thumb started the car. |
-| Box-in behind | At her gate, a car boxes her in. Two men get out. The cameras see it. HijackGuard starts recording and sends a silent pre-alert. |
+| Box-in behind | At her gate, a car boxes her in. On its own, that's just a warning. |
+| Balaclavas, a gun | Two men get out. Balaclavas. A gun. No single clue decides, but together they do. A silent alert goes out, with the reasons why. |
 | Panic press | Thandi presses a hidden panic button. No siren. Nothing to make them angry. |
-| Stranger, 92 kg, in the seat | They pull her out. A heavier stranger sits down. His thumb doesn't match. |
-| "Driver confirmed" | The screen says "Driver confirmed". That's a lie, on purpose. The car lets him drive away from Thandi. |
+| "Touch to continue" | They pull her out. A stranger sits down. The car asks for a thumb, like it does for every new driver. |
+| "Driver confirmed" | Wrong thumb. Hijack confirmed. The screen says "Driver confirmed". That's a lie, on purpose. The car lets him drive away from Thandi. |
 
 **Do:** when the mode says **SUSPECT**, switch to the terminal and paste the
 kill command (step 4). Then come straight back to the browser.
@@ -71,7 +72,8 @@ kill command (step 4). Then come straight back to the browser.
 
 > So the car carries on. Far from Thandi, it fakes an engine fault.
 > It slows down gently, hazards on. Stops. Unlocks. Tells him the car is reported hijacked.
-> Zero safety rules broken.
+> A full report goes to Thandi, her insurer and her tracker, on WhatsApp and email.
+> She takes it to the police. Zero safety rules broken.
 
 ## 5. Evidence you can trust (1:50 to 2:15)
 
