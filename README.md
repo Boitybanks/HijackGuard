@@ -9,6 +9,10 @@ has to happen on time, every time.
 
 Built for the **QNX Global Hackathon 2026** (Automotive & Mobility track).
 
+[![HijackGuard demo video: let him leave, then stop the car](docs/media/demo-thumbnail.jpg)](https://youtu.be/NIw1ygKhH_U)
+
+**▶ [Watch the 2:45 demo video](https://youtu.be/NIw1ygKhH_U)**: the hijack story, the QNX processes and the code behind them.
+
 > **Hackathon demo.** All hardware (cameras, vision AI, fingerprint reader,
 > seat sensors, pepper spray) is **simulated**. The decision logic, the safety
 > monitor and the QNX processes are real code.
@@ -195,7 +199,7 @@ touch the guard.
 **The pure core.** Everything in `src/domain/` has no I/O, no OS calls, no
 `malloc` and no clocks. Time comes in as a number, sensors come in as a
 snapshot, decisions go out as outputs and events. That's why the **exact same
-code** runs on QNX, in CI and in the replay tool, and why the 10 scenarios
+code** runs on QNX, in CI and in the replay tool, and why the 13 scenarios
 prove the same logic the car would run.
 
 See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the guard modes,
@@ -209,15 +213,15 @@ the decision rules and the timing tables.
 | Independent safety monitor (14 rules, every tick) | ✅ Done |
 | Vehicle simulator + scenario player | ✅ Done |
 | 13 hijack scenarios with expectations | ✅ All passing |
-| Unit tests | ✅ 17 tests passing |
+| Unit tests | ✅ 21 C tests (69 checks) and 2 recorder tests passing |
 | AddressSanitizer + UBSan run | ✅ Clean |
 | Shared live runtime (`src/app/runtime.c`) | ✅ Done |
-| QNX processes (message passing, pulses, priorities, timers) | ✅ Built with qcc 12.2 for QNX 8.0 under `-Werror`; 🚧 being run on a QNX VM |
-| Evidence recorder on QNX (HMAC-SHA256, SQLite, slogger2) | ✅ Built, tamper detection tested; 🚧 being run on a QNX VM |
+| QNX processes (message passing, pulses, priorities, timers) | ✅ Built with qcc 12.2 for QNX 8.0 under `-Werror`, running on QNX OS 8.0 in a QEMU VM |
+| Evidence recorder on QNX (HMAC-SHA256, SQLite, slogger2) | ✅ Running on QNX OS 8.0: every alert signed and verified, tamper detection tested |
 | Panic latency benchmark on QNX (target: alert out in under 10 ms under load) | 🚧 Written, results pending |
 | PC host daemon (`src/posix/hg_hostd.c`) | ✅ Done |
 | Web dashboard (car, screen, map, seats, alerts, signatures, recorder, panic button, scenario player) | ✅ Done (`host/dashboard/`) |
-| QNX dashboard bridge (`host/bridge/hg_bridge.py`) | ✅ Done, rehearsed against a stand-in gateway |
+| QNX dashboard bridge (`host/bridge/hg_bridge.py`) | ✅ Done, running against `hg_gateway` on QNX OS 8.0 |
 
 ## Quick start (any PC)
 
@@ -237,7 +241,7 @@ You should see every unit test pass and then:
 ```
 PASS  scenarios/01_driveway_hijack.scn Driveway hijack (hero) ... end=IMMOBILISED
 ...
-10 of 10 scenario(s) passed
+13 of 13 scenario(s) passed
 ```
 
 ### See it on the dashboard
