@@ -13,6 +13,8 @@ Built for the **QNX Global Hackathon 2026** (Automotive & Mobility track).
 
 **▶ [Watch the 2:45 demo video](https://youtu.be/NIw1ygKhH_U)**: the hijack story, the QNX processes and the code behind them.
 
+**📄 [Read the executive brief](docs/HijackGuard-Executive-Brief.pdf)** (PDF, 5 pages): the problem, the safety rules, why QNX, and where the project stands.
+
 > **Hackathon demo.** All hardware (cameras, vision AI, fingerprint reader,
 > seat sensors, pepper spray) is **simulated**. The decision logic, the safety
 > monitor and the QNX processes are real code.
@@ -573,10 +575,10 @@ src/posix/      hg_hostd: the car on a PC, serving the dashboard
 tools/          hg_replay (plays scenarios through the real core), and scripts
                 to set up qcc, boot the QNX VM and deploy to it
 tests/          unit tests (no framework, runs on QNX too)
-scenarios/      the 10 hijack stories, with expectations
+scenarios/      the 13 hijack stories, with expectations
 host/dashboard/ the web dashboard (plain HTML, CSS and JavaScript)
 host/bridge/    hg_bridge.py: connects the dashboard to the QNX car
-docs/           architecture and design notes
+docs/           architecture and design notes, and the executive brief (PDF)
 ```
 
 ## Privacy and law
