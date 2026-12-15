@@ -573,7 +573,7 @@ src/posix/      hg_hostd: the car on a PC, serving the dashboard
 tools/          hg_replay (plays scenarios through the real core), and scripts
                 to set up qcc, boot the QNX VM and deploy to it
 tests/          unit tests (no framework, runs on QNX too)
-scenarios/      the 10 hijack stories, with expectations
+scenarios/      the 13 hijack stories, with expectations
 host/dashboard/ the web dashboard (plain HTML, CSS and JavaScript)
 host/bridge/    hg_bridge.py: connects the dashboard to the QNX car
 docs/           architecture and design notes
